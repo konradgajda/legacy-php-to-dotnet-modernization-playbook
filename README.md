@@ -15,6 +15,19 @@ How to migrate legacy PHP APIs to ASP.NET Core with minimum regression risk, usi
 | 5A | [LINQPad Validation Testing](docs/05a-linqpad-validation-testing.md) | Mass GET comparison, write scenarios, Docker DB, automation |
 | 6 | [Cutover & Rollback](docs/06-cutover-and-rollback.md) | Staged rollout, instant rollback, monitoring |
 | 7 | [AI-Assisted Analysis](docs/07-ai-assisted-analysis.md) | Using AI for code translation and test generation |
+| 8 | [Lessons Learned](docs/08-lessons-learned.md) | Reusable engineering lessons without customer-specific details |
+| 9 | [Migration Factory](docs/09-migration-factory.md) | Operating model, automation boundaries, gates, and metrics |
+| 10 | [Publication Safety](docs/10-publication-safety.md) | Data ownership and public-release review controls |
+
+## Reusable Templates
+
+- [Application Migration Inventory](templates/application-inventory.md)
+- [Endpoint Migration Specification](templates/endpoint-specification.md)
+- [Migration Slice Checklist](templates/migration-slice-checklist.md)
+
+Templates are intentionally empty and organization-neutral. Completed customer
+inventories, source captures, designs, and generated deliverables must remain in
+repositories owned by the relevant organization.
 
 ## Migration Flow Overview
 

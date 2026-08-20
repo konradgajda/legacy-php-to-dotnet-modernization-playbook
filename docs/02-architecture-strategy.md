@@ -134,12 +134,12 @@ YARP (Yet Another Reverse Proxy) by Microsoft integrates natively with ASP.NET C
     "Clusters": {
       "dotnet-cluster": {
         "Destinations": {
-          "primary": { "Address": "https://api-new.internal/" }
+          "primary": { "Address": "https://new-api.example.com/" }
         }
       },
       "php-cluster": {
         "Destinations": {
-          "primary": { "Address": "https://api-legacy.internal/" }
+          "primary": { "Address": "https://legacy-api.example.com/" }
         }
       }
     }

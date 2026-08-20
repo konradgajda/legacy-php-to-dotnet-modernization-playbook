@@ -43,6 +43,17 @@ ScaffoldingReadMe.txt
 ~$*
 *~
 CodeCoverage/
+.vscode/
+
+# Keep organization-owned source material and generated deliverables out of
+# this public repository. Publish only independently authored abstractions.
+docs/input_from_Confluence/
+docs/produced_documents/
+docs/template_documents/
+docs/internal/
+*.docx
+*.pptx
+*.xlsx
 
 # MSBuild Binary and Structured Log
 *.binlog

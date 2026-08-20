@@ -77,7 +77,7 @@ services:
     ports:
       - "3307:3306"
     environment:
-      MYSQL_ROOT_PASSWORD: testroot
+            MYSQL_ROOT_PASSWORD: ${TEST_DB_PASSWORD:?Set TEST_DB_PASSWORD}
       MYSQL_DATABASE: app_migration_test
     volumes:
       - ./db-dumps/latest.sql:/docker-entrypoint-initdb.d/init.sql
@@ -99,7 +99,7 @@ services:
       DB_PORT: 3306
       DB_DATABASE: app_migration_test
       DB_USERNAME: root
-      DB_PASSWORD: testroot
+    DB_PASSWORD: ${TEST_DB_PASSWORD:?Set TEST_DB_PASSWORD}
     depends_on:
       test-db:
         condition: service_healthy
@@ -112,7 +112,7 @@ services:
     ports:
       - "5001:8080"
     environment:
-      ConnectionStrings__Default: "Server=test-db;Port=3306;Database=app_migration_test;User=root;Password=testroot;"
+            ConnectionStrings__Default: "Server=test-db;Port=3306;Database=app_migration_test;User=root;Password=${TEST_DB_PASSWORD:?Set TEST_DB_PASSWORD};"
       ASPNETCORE_ENVIRONMENT: Testing
     depends_on:
       test-db:
@@ -365,7 +365,9 @@ record ComparisonResult
 
 ```csharp
 // Pull real IDs from the database for comprehensive testing
-var conn = new MySqlConnection("Server=localhost;Port=3307;Database=app;User=root;Password=testroot;");
+var dbPassword = Environment.GetEnvironmentVariable("TEST_DB_PASSWORD")
+    ?? throw new InvalidOperationException("Set TEST_DB_PASSWORD before running this script.");
+var conn = new MySqlConnection($"Server=localhost;Port=3307;Database=app;User=root;Password={dbPassword};");
 
 // Get all user IDs to test
 var userIds = await conn.QueryAsync<int>("SELECT id FROM users WHERE is_active = 1 LIMIT 1000");
@@ -422,12 +424,14 @@ flowchart TD
 // Tests POST/PUT/DELETE operations against .NET API + Docker DB
 
 const string DotNetBaseUrl = "http://localhost:5001";    // .NET container (Docker)
-const string DbConnectionString = "Server=localhost;Port=3307;Database=app_migration_test;User=root;Password=testroot;";
+var dbPassword = Environment.GetEnvironmentVariable("TEST_DB_PASSWORD")
+    ?? throw new InvalidOperationException("Set TEST_DB_PASSWORD before running this script.");
+var dbConnectionString = $"Server=localhost;Port=3307;Database=app_migration_test;User=root;Password={dbPassword};";
 
 var client = new HttpClient { BaseAddress = new Uri(DotNetBaseUrl) };
 client.DefaultRequestHeaders.Authorization = new("Bearer", "TEST_TOKEN");
 
-var conn = new MySqlConnection(DbConnectionString);
+var conn = new MySqlConnection(dbConnectionString);
 var scenarios = new List<ScenarioResult>();
 
 // ═══════════════════════════════════════════════════
@@ -552,7 +556,7 @@ async Task ResetDatabase()
     await process.WaitForExitAsync();
 
     // Option B: Run cleanup SQL (faster for partial resets)
-    using var conn = new MySqlConnection(DbConnectionString);
+    using var conn = new MySqlConnection(dbConnectionString);
     await conn.ExecuteAsync(@"
         DELETE FROM orders WHERE created_at > @CutoffDate;
         DELETE FROM users WHERE email LIKE '%@test.com';
