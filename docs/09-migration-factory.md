@@ -44,15 +44,18 @@ flowchart LR
 
 ## Technology-Agnostic Factory Design
 
-Keep the factory in three versioned layers:
+Keep the factory in four versioned layers:
 
 | Layer | Contains | Changes when |
 | --- | --- | --- |
 | Migration kernel | Risk classification, stable IDs, evidence, fit-gap, gates, rollout, recovery, governance, and learning | The organization improves its modernization method |
 | Source profile | Discovery extractors, behavior probes, source semantics, and source-specific risk rules | A source language, framework, platform, or product changes |
 | Target profile | Architecture, golden solution, dependencies, deployment, implementation conventions, and validators | A target stack or approved architecture changes |
+| Implementation pack | Executable workflow, schemas, templates, harnesses, generators, and specialized validators for one workload pairing | The source/target combination or workload contract changes |
 
-Migration slices select one kernel version, source-profile version, and target-profile version. This makes lessons attributable and allows another technology pair to reuse the method without inheriting PHP or ASP.NET Core assumptions.
+Migration slices select one kernel version, source-profile version, target-profile version, and,
+when used, implementation-pack version. This makes lessons attributable and allows another
+technology pair or workload to reuse the method without inheriting PHP HTTP API or ASP.NET Core assumptions.
 
 See [Technology-Agnostic Modernization Core](00-technology-agnostic-core.md).
 
@@ -84,10 +87,13 @@ A target profile defines approved choices so each migration does not redesign th
 - Authentication and authorization integration.
 - Logging, metrics, traces, and health checks.
 - Test frameworks and coverage policy.
-- Container, deployment, configuration, and secret conventions.
+- Container, deployment, configuration, and secret requirements when selected, or the interface
+  and evidence expected from an externally owned platform profile.
 - Required security and compliance controls.
 
 Version target profiles. Existing migrations should record which version produced their artifacts.
+Do not force one organization's Azure, Kubernetes, pipeline, or service-management choices into a
+technology target profile. Keep platform realization selectable and record its owner and evidence.
 
 ## Make Architecture an Executable Contract
 

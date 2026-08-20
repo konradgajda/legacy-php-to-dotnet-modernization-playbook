@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -12,6 +13,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_PATH = ROOT / "factory/profiles/aspnet-migration-v1/target-profile.yaml"
 COMPATIBILITY_RULES_PATH = ROOT / "factory/rules/compatibility-rules.yaml"
+IMPLEMENTATION_PACK_PATH = (
+    ROOT / "factory/implementation-packs/php-webapi-to-aspnet-core"
+)
+PACK_SOURCE_PROFILE_PATH = IMPLEMENTATION_PACK_PATH / "profiles/php-legacy-source-v1.yaml"
+PACK_TARGET_PROFILE_PATH = IMPLEMENTATION_PACK_PATH / "profiles/aspnet-core-ef-v1.yaml"
 
 REQUIRED_FILES = (
     ROOT / "AGENTS.md",
@@ -36,6 +42,23 @@ REQUIRED_FILES = (
         "factory/templates/dotnet-migration-solution/tests/"
         "GoldenMigration.Architecture.Tests/Program.cs"
     ),
+    IMPLEMENTATION_PACK_PATH / "README.md",
+    IMPLEMENTATION_PACK_PATH / "docs/architecture.md",
+    IMPLEMENTATION_PACK_PATH / "docs/migration-workflow.md",
+    IMPLEMENTATION_PACK_PATH / "docs/implementation-assessment.md",
+    PACK_SOURCE_PROFILE_PATH,
+    PACK_TARGET_PROFILE_PATH,
+    IMPLEMENTATION_PACK_PATH / "schemas/migration-input.schema.json",
+    IMPLEMENTATION_PACK_PATH / "scripts/migration_factory.py",
+    IMPLEMENTATION_PACK_PATH / "scripts/validate_slice.py",
+    IMPLEMENTATION_PACK_PATH / "scripts/validate_architecture.py",
+    IMPLEMENTATION_PACK_PATH / "scripts/new-migration-solution.sh",
+    IMPLEMENTATION_PACK_PATH / "templates/migration-input.example.json",
+    IMPLEMENTATION_PACK_PATH / "target-controls/AGENTS.md",
+    IMPLEMENTATION_PACK_PATH / "target-controls/.github/copilot-instructions.md",
+    ROOT / ".github/skills/php-dotnet-migration/SKILL.md",
+    ROOT / ".github/agents/php-dotnet-migrator.agent.md",
+    ROOT / "scripts/validate_publication.py",
 )
 
 MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\((?P<target>[^)]+)\)")
@@ -68,6 +91,14 @@ def validate_yaml_syntax(errors: list[str]) -> None:
     yaml_paths = sorted((*ROOT.rglob("*.yaml"), *ROOT.rglob("*.yml")))
     for path in yaml_paths:
         load_yaml(path, errors)
+
+
+def validate_json_syntax(errors: list[str]) -> None:
+    for path in sorted(ROOT.rglob("*.json")):
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exception:
+            errors.append(f"{path.relative_to(ROOT)}: invalid JSON: {exception}")
 
 
 def require_mapping(value: Any, location: str, errors: list[str]) -> dict[str, Any]:
@@ -224,6 +255,90 @@ def validate_compatibility_rules(errors: list[str]) -> None:
         validate_unique_rule_ids(rules, "compatibility-rules.yaml", errors)
 
 
+def validate_implementation_pack(errors: list[str]) -> None:
+    source_document = require_mapping(
+        load_yaml(PACK_SOURCE_PROFILE_PATH, errors),
+        str(PACK_SOURCE_PROFILE_PATH),
+        errors,
+    )
+    source_profile = require_mapping(
+        source_document.get("profile"),
+        "php-legacy-source-v1.yaml: profile",
+        errors,
+    )
+    if source_profile.get("id") != "php-legacy-source-v1":
+        errors.append("php-legacy-source-v1.yaml: profile.id must be php-legacy-source-v1")
+    if source_profile.get("type") != "source":
+        errors.append("php-legacy-source-v1.yaml: profile.type must be source")
+
+    target_document = require_mapping(
+        load_yaml(PACK_TARGET_PROFILE_PATH, errors),
+        str(PACK_TARGET_PROFILE_PATH),
+        errors,
+    )
+    target_profile = require_mapping(
+        target_document.get("profile"),
+        "aspnet-core-ef-v1.yaml: profile",
+        errors,
+    )
+    if target_profile.get("id") != "aspnet-core-ef-v1":
+        errors.append("aspnet-core-ef-v1.yaml: profile.id must be aspnet-core-ef-v1")
+    if target_profile.get("type") != "target":
+        errors.append("aspnet-core-ef-v1.yaml: profile.type must be target")
+
+    selection = require_mapping(
+        target_document.get("selection"),
+        "aspnet-core-ef-v1.yaml: selection",
+        errors,
+    )
+    outcomes = selection.get("outcomes")
+    if not isinstance(outcomes, list) or set(outcomes) != {"fit", "adapt", "reject"}:
+        errors.append("aspnet-core-ef-v1.yaml: selection.outcomes must be fit, adapt, reject")
+
+    projects = require_mapping(
+        target_document.get("projects"),
+        "aspnet-core-ef-v1.yaml: projects",
+        errors,
+    )
+    known_projects = set(projects)
+    for name, project_value in projects.items():
+        project = require_mapping(
+            project_value,
+            f"aspnet-core-ef-v1.yaml: projects.{name}",
+            errors,
+        )
+        if not isinstance(project.get("owns"), list) or not project["owns"]:
+            errors.append(f"aspnet-core-ef-v1.yaml: projects.{name}.owns must be non-empty")
+        dependencies = project.get("may_reference")
+        if not isinstance(dependencies, list):
+            errors.append(
+                f"aspnet-core-ef-v1.yaml: projects.{name}.may_reference must be a list"
+            )
+            continue
+        unknown = sorted(set(dependencies) - known_projects)
+        if unknown:
+            errors.append(
+                f"aspnet-core-ef-v1.yaml: projects.{name} has unknown references: "
+                + ", ".join(unknown)
+            )
+
+    rules = target_document.get("architecture_rules")
+    if not isinstance(rules, list) or not rules:
+        errors.append("aspnet-core-ef-v1.yaml: architecture_rules must be non-empty")
+    else:
+        rule_ids = [rule.get("id") for rule in rules if isinstance(rule, dict)]
+        if len(rule_ids) != len(rules) or any(not rule_id for rule_id in rule_ids):
+            errors.append("aspnet-core-ef-v1.yaml: every architecture rule requires an id")
+        duplicates = sorted(
+            {rule_id for rule_id in rule_ids if rule_ids.count(rule_id) > 1}
+        )
+        if duplicates:
+            errors.append(
+                "aspnet-core-ef-v1.yaml: duplicate architecture rule IDs: "
+                + ", ".join(duplicates)
+            )
+
+
 def link_target(raw_target: str) -> str:
     target = raw_target.strip()
     if target.startswith("<") and target.endswith(">"):
@@ -265,8 +380,10 @@ def main() -> int:
     errors: list[str] = []
     validate_required_files(errors)
     validate_yaml_syntax(errors)
+    validate_json_syntax(errors)
     validate_profile(errors)
     validate_compatibility_rules(errors)
+    validate_implementation_pack(errors)
     validate_markdown_links(errors)
     validate_mermaid_theme_safety(errors)
 

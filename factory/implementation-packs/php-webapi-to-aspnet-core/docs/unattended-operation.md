@@ -1,0 +1,77 @@
+# Unattended Factory Operation
+
+## Owner Input
+
+The migration owner supplies only information the factory cannot safely infer:
+
+- Absolute legacy and target repository paths.
+- Local API URLs and start commands.
+- Local Docker Compose database definitions.
+- Environment-variable prefixes for credentials; never credential values.
+- Sanitized IDs, payloads, files, and expected business examples.
+- Approval for deliberate contract changes or destructive operations.
+
+Copy `templates/migration-input.example.json`, fill it, and run:
+
+```bash
+python3 scripts/migration_factory.py validate migration-input.json
+python3 scripts/migration_factory.py bootstrap migration-input.json
+python3 scripts/migration_factory.py new-slice migration-input.json \
+	--id locations-read --method GET --route /locations --capability "Read locations"
+# Complete legacy analysis, baseline, architecture options, plans, and review first.
+python3 scripts/validate_slice.py migration/slices/locations-read --phase design
+python3 scripts/migration_factory.py scaffold-target migration-input.json --slice locations-read
+```
+
+The migrator derives routes, scenarios, DTOs, application ports, EF access, mappings, and tests
+from legacy code plus observed local behavior. It works endpoint by endpoint and records progress
+under `migration/slices/`. Bootstrap creates no target code. Slice creation seeds the matching
+read/write LINQPad harness under `migration/harnesses/` and creates the legacy analysis, LLD,
+working ADR, implementation plan, observability plan, design review, quality budget/results,
+evidence manifest, and lesson record.
+
+The migrator may scaffold target code only after the design gate passes. Intentional omissions are
+approved deferred capabilities, not hidden gaps: each has an owner, target stage, review date,
+safeguards, monitoring, and acceptance criteria.
+
+## Local Docker Policy
+
+- Every database and both APIs must resolve to localhost or a declared local Docker network.
+- Database credentials come from environment variables or ignored Compose `.env` files.
+- The agent may start declared Compose services and wait for health.
+- Write scenarios require `allowDatabaseWrites=true` and `restoreAfterWriteScenarios=true`.
+- Harnesses snapshot all affected state, restore it in `finally`, and verify restoration.
+- Never point a write harness at production, shared acceptance, or an unclassified database.
+
+## Behavioral Evidence
+
+Each endpoint receives a happy/unhappy scenario catalog. Cases come from route constraints,
+branches, validations, SQL outcomes, auth, errors, malformed inputs, missing data, concurrency,
+dependency failures, and supplied fixture examples.
+
+LINQPad evidence includes:
+
+- HTTP method/path, status, content type, body, and elapsed time.
+- Canonical and raw comparisons where relevant.
+- Source database state used to build each request.
+- Database/file/external side-effect state before and after each call.
+- `match`, `approved delta`, or `mismatch` classification.
+- A decision ID and expected statuses for every approved delta.
+- A persisted JSON report suitable for review and CI ingestion.
+
+Visual LINQPad output is useful during investigation but is not sufficient evidence by itself.
+Every path declared in the slice evidence manifest must resolve to a persisted file inside the
+slice. Run scaffold validation immediately after creation and completion validation at the gate:
+
+```bash
+python3 scripts/validate_slice.py migration/slices/<slice-id> --phase scaffold
+python3 scripts/validate_slice.py migration/slices/<slice-id> --phase design
+python3 scripts/validate_slice.py migration/slices/<slice-id> --phase complete
+```
+
+## Iteration
+
+The migrator adds a reproducing target test for each mismatch, repairs the smallest owning layer,
+reruns focused tests, then reruns the differential harness. A slice is complete only with zero
+unapproved mismatches, matching side effects, restored fixtures, passing architecture validation,
+and recorded release/rollback evidence.

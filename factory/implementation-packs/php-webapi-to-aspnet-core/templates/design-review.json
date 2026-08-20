@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "sliceId": "TODO_REQUIRED",
+  "status": "proposed",
+  "legacyAnalysis": {
+    "complete": false,
+    "evidenceRevision": "TODO_REQUIRED",
+    "reviewed": false
+  },
+  "testStrategy": {
+    "legacyBaselineAccepted": false,
+    "knownBadDetected": false,
+    "reviewed": false
+  },
+  "architecture": {
+    "decisionId": "TODO_REQUIRED",
+    "selectedProfile": "TODO_REQUIRED",
+    "profileFit": "TODO_REQUIRED",
+    "selectedComponents": [],
+    "rejectedAlternatives": [],
+    "reviewed": false
+  },
+  "implementationPlan": {
+    "increments": [],
+    "dependencies": [],
+    "risks": [],
+    "reviewed": false
+  },
+  "deferredCapabilities": [],
+  "deliveryHandoffs": [],
+  "observability": {
+    "minimumProductionLevel": "Information",
+    "diagnosticLevel": "Debug",
+    "diagnosticLevelIsTimeBound": true,
+    "maximumDiagnosticDurationMinutes": null,
+    "activationMechanism": "TODO_REQUIRED",
+    "auditTrailDefined": false,
+    "automaticLevelRestorationDefined": false,
+    "structuredEventsDefined": false,
+    "correlationDefined": false,
+    "redactionDefined": false,
+    "unexpectedBehaviorSignalsDefined": false,
+    "alertOwnershipDefined": false,
+    "reviewed": false
+  },
+  "approval": {
+    "approvedForImplementation": false,
+    "reviewer": "TODO_REQUIRED",
+    "approvedAt": "TODO_REQUIRED"
+  }
+}

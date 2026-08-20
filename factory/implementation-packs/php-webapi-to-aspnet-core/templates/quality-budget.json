@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "coverage": {
+    "minimumLineRate": 0.9,
+    "minimumBranchRate": 0.9
+  },
+  "parity": {
+    "maximumUnapprovedMismatches": 0
+  },
+  "sonar": {
+    "requiredQualityGate": "OK",
+    "maximumNewBugs": 0,
+    "maximumNewVulnerabilities": 0,
+    "maximumNewBlockerIssues": 0,
+    "maximumNewCriticalIssues": 0,
+    "maximumUnreviewedSecurityHotspots": 0
+  },
+  "security": {
+    "maximumDetectedSecrets": 0,
+    "maximumHighVulnerabilities": 0,
+    "maximumCriticalVulnerabilities": 0
+  },
+  "performance": {
+    "minimumSamples": 30,
+    "maximumP95LatencyRegressionPercent": 10.0,
+    "maximumAllocatedBytesRegressionPercent": 10.0
+  }
+}

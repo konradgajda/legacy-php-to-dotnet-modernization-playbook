@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "sliceId": "TODO_REQUIRED",
+  "endpoint": {
+    "method": "TODO_REQUIRED",
+    "route": "TODO_REQUIRED"
+  },
+  "cases": [
+    {
+      "id": "happy-known-record",
+      "kind": "happy",
+      "inputDataRef": "TODO_REQUIRED",
+      "request": {},
+      "expectedHttp": {},
+      "expectedDiagnostics": {
+        "events": []
+      },
+      "databaseBefore": [],
+      "databaseAfter": [],
+      "cleanup": [],
+      "parityDecision": "match"
+    },
+    {
+      "id": "unhappy-unknown-record",
+      "kind": "unhappy",
+      "inputDataRef": "TODO_REQUIRED",
+      "request": {},
+      "expectedHttp": {},
+      "expectedDiagnostics": {
+        "events": []
+      },
+      "databaseBefore": [],
+      "databaseAfter": [],
+      "cleanup": [],
+      "parityDecision": "match"
+    },
+    {
+      "id": "unexpected-dependency-failure",
+      "kind": "unhappy",
+      "inputDataRef": "TODO_REQUIRED",
+      "request": {},
+      "expectedHttp": {},
+      "expectedDiagnostics": {
+        "events": [
+          {
+            "name": "TODO_REQUIRED",
+            "minimumLevel": "Warning",
+            "correlationRequired": true,
+            "alertExpected": true,
+            "forbiddenFieldsAbsent": true
+          }
+        ]
+      },
+      "databaseBefore": [],
+      "databaseAfter": [],
+      "cleanup": [],
+      "parityDecision": "match"
+    }
+  ]
+}

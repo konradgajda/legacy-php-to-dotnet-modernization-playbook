@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "sliceId": "TODO_REQUIRED",
+  "sourceRevision": "TODO_REQUIRED",
+  "targetRevision": "TODO_REQUIRED",
+  "fixtureRevision": "TODO_REQUIRED",
+  "knownBadDetected": false,
+  "legacyBaselineAccepted": false,
+  "linqPadRegressionPassed": false,
+  "databaseStateMatched": false,
+  "writeScenariosPresent": null,
+  "writeFixturesRestored": false,
+  "unapprovedMismatchCount": null,
+  "approvedDeltaIds": [],
+  "artifacts": {
+    "legacyBaseline": "TODO_REQUIRED",
+    "parityReport": "TODO_REQUIRED",
+    "databaseBeforeAfter": "TODO_REQUIRED",
+    "coverageReport": "TODO_REQUIRED",
+    "sonarReport": "TODO_REQUIRED",
+    "securityReport": "TODO_REQUIRED",
+    "performanceReport": "TODO_REQUIRED",
+    "qualityResults": "quality-results.json"
+  },
+  "commands": {
+    "legacyHarness": "TODO_REQUIRED",
+    "targetTests": "TODO_REQUIRED",
+    "parityHarness": "TODO_REQUIRED",
+    "architecture": "python3 scripts/validate_architecture.py . --strict-warnings",
+    "quality": "python3 scripts/validate_slice.py migration/slices/TODO_REQUIRED --phase complete"
+  }
+}

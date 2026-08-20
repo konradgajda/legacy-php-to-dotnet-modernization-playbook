@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+
+REQUIRED_FILES = (
+    "slice.md",
+    "legacy-analysis.md",
+    "endpoint.md",
+    "lld.md",
+    "adr.md",
+    "implementation-plan.md",
+    "observability-plan.md",
+    "design-review.json",
+    "lessons.md",
+    "scenarios.json",
+    "quality-budget.json",
+    "quality-results.json",
+    "evidence/manifest.json",
+)
+
+
+def load_json(path: Path, errors: list[str]) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        errors.append(f"{path}: {error}")
+        return {}
+    if not isinstance(value, dict):
+        errors.append(f"{path}: expected a JSON object")
+        return {}
+    return value
+
+
+def require_boolean(value: Any, label: str, errors: list[str]) -> None:
+    if value is not True:
+        errors.append(f"{label} must be true")
+
+
+def require_boolean_value(value: Any, label: str, errors: list[str]) -> bool | None:
+    if not isinstance(value, bool):
+        errors.append(f"{label} must be a boolean")
+        return None
+    return value
+
+
+def require_number(value: Any, label: str, errors: list[str]) -> float:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        errors.append(f"{label} must be numeric")
+        return float("nan")
+    return float(value)
+
+
+def check_maximum(actual: Any, maximum: Any, label: str, errors: list[str]) -> None:
+    actual_number = require_number(actual, label, errors)
+    maximum_number = require_number(maximum, f"budget {label}", errors)
+    if actual_number > maximum_number:
+        errors.append(f"{label}={actual_number} exceeds maximum {maximum_number}")
+
+
+def regression_percent(baseline: float, target: float) -> float:
+    if baseline <= 0:
+        return 0.0 if target <= baseline else float("inf")
+    return ((target - baseline) / baseline) * 100.0
+
+
+def validate_scenarios(path: Path, errors: list[str], complete: bool = False) -> None:
+    catalog = load_json(path, errors)
+    endpoint = catalog.get("endpoint")
+    if not isinstance(endpoint, dict):
+        errors.append("scenarios.json endpoint must be an object")
+    else:
+        if not isinstance(endpoint.get("method"), str) or not endpoint["method"].strip():
+            errors.append("scenarios.json endpoint.method must be a non-empty string")
+        route = endpoint.get("route")
+        if not isinstance(route, str) or not route.startswith("/"):
+            errors.append("scenarios.json endpoint.route must start with '/'")
+    cases = catalog.get("cases")
+    if not isinstance(cases, list) or not cases:
+        errors.append("scenarios.json must contain cases")
+        return
+    identifiers = [case.get("id") for case in cases if isinstance(case, dict)]
+    if len(identifiers) != len(set(identifiers)):
+        errors.append("scenario IDs must be unique")
+    kinds = {case.get("kind") for case in cases if isinstance(case, dict)}
+    if "happy" not in kinds or "unhappy" not in kinds:
+        errors.append("scenario catalog must contain happy and unhappy cases")
+    alertable_signal_found = False
+    for index, case in enumerate(cases):
+        if not isinstance(case, dict):
+            errors.append(f"scenarios.json cases[{index}] must be an object")
+            continue
+        for field in ("id", "kind", "inputDataRef"):
+            if not isinstance(case.get(field), str) or not case[field].strip():
+                errors.append(f"scenarios.json cases[{index}].{field} must be a non-empty string")
+        for field in ("request", "expectedHttp", "expectedDiagnostics"):
+            if not isinstance(case.get(field), dict):
+                errors.append(f"scenarios.json cases[{index}].{field} must be an object")
+        if complete and isinstance(case.get("expectedHttp"), dict) and not case["expectedHttp"]:
+            errors.append(f"scenarios.json cases[{index}].expectedHttp must define an expected result")
+        diagnostics = case.get("expectedDiagnostics")
+        if isinstance(diagnostics, dict):
+            events = diagnostics.get("events")
+            if not isinstance(events, list):
+                errors.append(f"scenarios.json cases[{index}].expectedDiagnostics.events must be an array")
+            else:
+                for event_index, event in enumerate(events):
+                    event_label = (
+                        f"scenarios.json cases[{index}].expectedDiagnostics.events[{event_index}]"
+                    )
+                    if not isinstance(event, dict):
+                        errors.append(f"{event_label} must be an object")
+                        continue
+                    if not isinstance(event.get("name"), str) or not event["name"].strip():
+                        errors.append(f"{event_label}.name must be a non-empty string")
+                    if event.get("minimumLevel") not in {
+                        "Trace", "Debug", "Information", "Warning", "Error", "Critical"
+                    }:
+                        errors.append(f"{event_label}.minimumLevel is invalid")
+                    for field in ("correlationRequired", "alertExpected", "forbiddenFieldsAbsent"):
+                        if not isinstance(event.get(field), bool):
+                            errors.append(f"{event_label}.{field} must be a boolean")
+                    if event.get("alertExpected") is True and event.get("minimumLevel") in {
+                        "Warning", "Error", "Critical"
+                    }:
+                        alertable_signal_found = True
+        for field in ("databaseBefore", "databaseAfter", "cleanup"):
+            if not isinstance(case.get(field), list):
+                errors.append(f"scenarios.json cases[{index}].{field} must be an array")
+        parity_decision = case.get("parityDecision")
+        if parity_decision not in {"match", "approved-delta"}:
+            errors.append(
+                f"scenarios.json cases[{index}].parityDecision must be match or approved-delta"
+            )
+        if parity_decision == "approved-delta" and not case.get("approvedDeltaId"):
+            errors.append(
+                f"scenarios.json cases[{index}].approvedDeltaId is required for an approved delta"
+            )
+    if complete and not alertable_signal_found:
+        errors.append(
+            "scenario catalog must define at least one alertable Warning/Error/Critical diagnostic event"
+        )
+
+
+def require_non_empty_list(value: Any, label: str, errors: list[str]) -> list[Any]:
+    if not isinstance(value, list) or not value:
+        errors.append(f"{label} must be a non-empty array")
+        return []
+    return value
+
+
+def validate_deferred_capabilities(value: Any, errors: list[str]) -> None:
+    if not isinstance(value, list):
+        errors.append("design-review.deferredCapabilities must be an array")
+        return
+    identifiers: list[str] = []
+    for index, capability in enumerate(value):
+        label = f"design-review.deferredCapabilities[{index}]"
+        if not isinstance(capability, dict):
+            errors.append(f"{label} must be an object")
+            continue
+        for field in ("id", "capability", "reason", "owner", "targetStage", "reviewBy"):
+            if not isinstance(capability.get(field), str) or not capability[field].strip():
+                errors.append(f"{label}.{field} must be a non-empty string")
+        identifiers.append(capability.get("id", ""))
+        require_non_empty_list(capability.get("safeguards"), f"{label}.safeguards", errors)
+        require_non_empty_list(capability.get("monitoring"), f"{label}.monitoring", errors)
+        require_non_empty_list(
+            capability.get("acceptanceCriteria"), f"{label}.acceptanceCriteria", errors
+        )
+        require_boolean(capability.get("approved"), f"{label}.approved", errors)
+    if len(identifiers) != len(set(identifiers)):
+        errors.append("deferred capability IDs must be unique")
+
+
+def validate_delivery_handoffs(value: Any, errors: list[str]) -> None:
+    if not isinstance(value, list):
+        errors.append("design-review.deliveryHandoffs must be an array")
+        return
+    identifiers: list[str] = []
+    allowed_statuses = {"requested", "in-progress", "accepted", "blocked", "deferred"}
+    for index, handoff in enumerate(value):
+        label = f"design-review.deliveryHandoffs[{index}]"
+        if not isinstance(handoff, dict):
+            errors.append(f"{label} must be an object")
+            continue
+        for field in (
+            "id",
+            "capability",
+            "owner",
+            "requestReference",
+            "reviewBy",
+        ):
+            if not isinstance(handoff.get(field), str) or not handoff[field].strip():
+                errors.append(f"{label}.{field} must be a non-empty string")
+        identifiers.append(handoff.get("id", ""))
+        if handoff.get("status") not in allowed_statuses:
+            errors.append(f"{label}.status is invalid")
+        require_non_empty_list(handoff.get("expectedEvidence"), f"{label}.expectedEvidence", errors)
+        require_non_empty_list(
+            handoff.get("acceptanceCriteria"), f"{label}.acceptanceCriteria", errors
+        )
+    if len(identifiers) != len(set(identifiers)):
+        errors.append("delivery handoff IDs must be unique")
+
+
+def validate_design(slice_directory: Path, errors: list[str]) -> None:
+    design_files = (
+        "slice.md",
+        "legacy-analysis.md",
+        "endpoint.md",
+        "lld.md",
+        "adr.md",
+        "implementation-plan.md",
+        "observability-plan.md",
+        "scenarios.json",
+        "design-review.json",
+    )
+    for relative in design_files:
+        if "TODO_REQUIRED" in (slice_directory / relative).read_text(encoding="utf-8"):
+            errors.append(f"{relative} contains TODO_REQUIRED")
+
+    review = load_json(slice_directory / "design-review.json", errors)
+    if review.get("status") != "approved":
+        errors.append("design-review.status must be approved")
+
+    legacy_analysis = review.get("legacyAnalysis", {})
+    require_boolean(legacy_analysis.get("complete"), "design-review.legacyAnalysis.complete", errors)
+    require_boolean(legacy_analysis.get("reviewed"), "design-review.legacyAnalysis.reviewed", errors)
+    if not isinstance(legacy_analysis.get("evidenceRevision"), str) or not legacy_analysis[
+        "evidenceRevision"
+    ].strip():
+        errors.append("design-review.legacyAnalysis.evidenceRevision must be a non-empty string")
+
+    test_strategy = review.get("testStrategy", {})
+    for field in ("legacyBaselineAccepted", "knownBadDetected", "reviewed"):
+        require_boolean(test_strategy.get(field), f"design-review.testStrategy.{field}", errors)
+
+    architecture = review.get("architecture", {})
+    for field in ("decisionId", "selectedProfile"):
+        if not isinstance(architecture.get(field), str) or not architecture[field].strip():
+            errors.append(f"design-review.architecture.{field} must be a non-empty string")
+    if architecture.get("profileFit") not in {"fit", "adapt"}:
+        errors.append("design-review.architecture.profileFit must be fit or adapt")
+    require_non_empty_list(
+        architecture.get("selectedComponents"),
+        "design-review.architecture.selectedComponents",
+        errors,
+    )
+    require_non_empty_list(
+        architecture.get("rejectedAlternatives"),
+        "design-review.architecture.rejectedAlternatives",
+        errors,
+    )
+    require_boolean(architecture.get("reviewed"), "design-review.architecture.reviewed", errors)
+
+    plan = review.get("implementationPlan", {})
+    require_non_empty_list(plan.get("increments"), "design-review.implementationPlan.increments", errors)
+    if not isinstance(plan.get("dependencies"), list):
+        errors.append("design-review.implementationPlan.dependencies must be an array")
+    require_non_empty_list(plan.get("risks"), "design-review.implementationPlan.risks", errors)
+    require_boolean(plan.get("reviewed"), "design-review.implementationPlan.reviewed", errors)
+
+    validate_deferred_capabilities(review.get("deferredCapabilities"), errors)
+    validate_delivery_handoffs(review.get("deliveryHandoffs"), errors)
+
+    observability = review.get("observability", {})
+    levels = {"Trace", "Debug", "Information", "Warning", "Error", "Critical"}
+    if observability.get("minimumProductionLevel") not in levels:
+        errors.append("design-review.observability.minimumProductionLevel is invalid")
+    if observability.get("diagnosticLevel") not in {"Trace", "Debug"}:
+        errors.append("design-review.observability.diagnosticLevel must be Trace or Debug")
+    for field in (
+        "diagnosticLevelIsTimeBound",
+        "auditTrailDefined",
+        "automaticLevelRestorationDefined",
+        "structuredEventsDefined",
+        "correlationDefined",
+        "redactionDefined",
+        "unexpectedBehaviorSignalsDefined",
+        "alertOwnershipDefined",
+        "reviewed",
+    ):
+        require_boolean(observability.get(field), f"design-review.observability.{field}", errors)
+    duration = require_number(
+        observability.get("maximumDiagnosticDurationMinutes"),
+        "design-review.observability.maximumDiagnosticDurationMinutes",
+        errors,
+    )
+    if not 0 < duration <= 1440:
+        errors.append("diagnostic verbosity duration must be between 1 and 1440 minutes")
+    if not isinstance(observability.get("activationMechanism"), str) or not observability[
+        "activationMechanism"
+    ].strip():
+        errors.append("design-review.observability.activationMechanism must be a non-empty string")
+
+    approval = review.get("approval", {})
+    require_boolean(
+        approval.get("approvedForImplementation"),
+        "design-review.approval.approvedForImplementation",
+        errors,
+    )
+    for field in ("reviewer", "approvedAt"):
+        if not isinstance(approval.get(field), str) or not approval[field].strip():
+            errors.append(f"design-review.approval.{field} must be a non-empty string")
+
+
+def validate_quality(slice_directory: Path, errors: list[str]) -> None:
+    budget = load_json(slice_directory / "quality-budget.json", errors)
+    results = load_json(slice_directory / "quality-results.json", errors)
+
+    for field in ("strictReleaseBuildPassed", "architectureValidationPassed", "testsPassed"):
+        require_boolean(results.get(field), f"quality-results.{field}", errors)
+
+    coverage_budget = budget.get("coverage", {})
+    coverage = results.get("coverage", {})
+    line_rate = require_number(coverage.get("lineRate"), "coverage.lineRate", errors)
+    branch_rate = require_number(coverage.get("branchRate"), "coverage.branchRate", errors)
+    minimum_line_rate = require_number(
+        coverage_budget.get("minimumLineRate"), "budget coverage.minimumLineRate", errors
+    )
+    minimum_branch_rate = require_number(
+        coverage_budget.get("minimumBranchRate"), "budget coverage.minimumBranchRate", errors
+    )
+    if not 0 <= line_rate <= 1:
+        errors.append("coverage.lineRate must be between 0 and 1")
+    if not 0 <= branch_rate <= 1:
+        errors.append("coverage.branchRate must be between 0 and 1")
+    if line_rate < minimum_line_rate:
+        errors.append("line coverage is below budget")
+    if branch_rate < minimum_branch_rate:
+        errors.append("branch coverage is below budget")
+
+    check_maximum(
+        results.get("parity", {}).get("unapprovedMismatches"),
+        budget.get("parity", {}).get("maximumUnapprovedMismatches"),
+        "parity.unapprovedMismatches",
+        errors,
+    )
+
+    sonar_budget = budget.get("sonar", {})
+    sonar = results.get("sonar", {})
+    if sonar.get("qualityGate") != sonar_budget.get("requiredQualityGate"):
+        errors.append("Sonar quality gate did not pass")
+    for result_key, budget_key in (
+        ("newBugs", "maximumNewBugs"),
+        ("newVulnerabilities", "maximumNewVulnerabilities"),
+        ("newBlockerIssues", "maximumNewBlockerIssues"),
+        ("newCriticalIssues", "maximumNewCriticalIssues"),
+        ("unreviewedSecurityHotspots", "maximumUnreviewedSecurityHotspots"),
+    ):
+        check_maximum(sonar.get(result_key), sonar_budget.get(budget_key), f"sonar.{result_key}", errors)
+
+    security_budget = budget.get("security", {})
+    security = results.get("security", {})
+    for result_key, budget_key in (
+        ("detectedSecrets", "maximumDetectedSecrets"),
+        ("highVulnerabilities", "maximumHighVulnerabilities"),
+        ("criticalVulnerabilities", "maximumCriticalVulnerabilities"),
+    ):
+        check_maximum(
+            security.get(result_key), security_budget.get(budget_key), f"security.{result_key}", errors
+        )
+
+    performance_budget = budget.get("performance", {})
+    performance = results.get("performance", {})
+    samples = require_number(performance.get("samples"), "performance.samples", errors)
+    minimum_samples = require_number(
+        performance_budget.get("minimumSamples"), "budget performance.minimumSamples", errors
+    )
+    if samples < minimum_samples:
+        errors.append("performance sample count is below budget")
+    baseline_p95 = require_number(
+        performance.get("baselineP95Milliseconds"), "performance.baselineP95Milliseconds", errors
+    )
+    target_p95 = require_number(
+        performance.get("targetP95Milliseconds"), "performance.targetP95Milliseconds", errors
+    )
+    maximum_latency_regression = require_number(
+        performance_budget.get("maximumP95LatencyRegressionPercent"),
+        "budget performance.maximumP95LatencyRegressionPercent",
+        errors,
+    )
+    if regression_percent(baseline_p95, target_p95) > maximum_latency_regression:
+        errors.append("p95 latency regression exceeds budget")
+    baseline_allocated = require_number(
+        performance.get("baselineAllocatedBytes"), "performance.baselineAllocatedBytes", errors
+    )
+    target_allocated = require_number(
+        performance.get("targetAllocatedBytes"), "performance.targetAllocatedBytes", errors
+    )
+    maximum_allocation_regression = require_number(
+        performance_budget.get("maximumAllocatedBytesRegressionPercent"),
+        "budget performance.maximumAllocatedBytesRegressionPercent",
+        errors,
+    )
+    if regression_percent(baseline_allocated, target_allocated) > maximum_allocation_regression:
+        errors.append("allocated-bytes regression exceeds budget")
+
+
+def validate_evidence_artifacts(
+    slice_directory: Path, manifest: dict[str, Any], errors: list[str]
+) -> None:
+    artifacts = manifest.get("artifacts")
+    if not isinstance(artifacts, dict) or not artifacts:
+        errors.append("evidence.artifacts must be a non-empty object")
+        return
+    for name, value in artifacts.items():
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"evidence.artifacts.{name} must be a non-empty relative path")
+            continue
+        artifact = Path(value)
+        if artifact.is_absolute():
+            errors.append(f"evidence.artifacts.{name} must be relative to the slice")
+            continue
+        resolved = (slice_directory / artifact).resolve()
+        if slice_directory not in resolved.parents and resolved != slice_directory:
+            errors.append(f"evidence.artifacts.{name} escapes the slice directory")
+        elif not resolved.is_file():
+            errors.append(f"evidence artifact does not exist: {value}")
+
+
+def validate_complete(slice_directory: Path, errors: list[str]) -> None:
+    validate_design(slice_directory, errors)
+    for path in slice_directory.rglob("*"):
+        if path.is_file() and path.suffix in {".md", ".json"}:
+            if "TODO_REQUIRED" in path.read_text(encoding="utf-8"):
+                errors.append(f"{path.relative_to(slice_directory)} contains TODO_REQUIRED")
+
+    manifest = load_json(slice_directory / "evidence/manifest.json", errors)
+    for field in ("sliceId", "sourceRevision", "targetRevision", "fixtureRevision"):
+        if not isinstance(manifest.get(field), str) or not manifest[field].strip():
+            errors.append(f"evidence.{field} must be a non-empty string")
+    for field in (
+        "knownBadDetected",
+        "legacyBaselineAccepted",
+        "linqPadRegressionPassed",
+        "databaseStateMatched",
+    ):
+        require_boolean(manifest.get(field), f"evidence.{field}", errors)
+    write_scenarios_present = require_boolean_value(
+        manifest.get("writeScenariosPresent"), "evidence.writeScenariosPresent", errors
+    )
+    if write_scenarios_present is True:
+        require_boolean(manifest.get("writeFixturesRestored"), "evidence.writeFixturesRestored", errors)
+    if manifest.get("unapprovedMismatchCount") != 0:
+        errors.append("evidence.unapprovedMismatchCount must be zero")
+    validate_evidence_artifacts(slice_directory, manifest, errors)
+
+    validate_quality(slice_directory, errors)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate migration slice artifacts and gates")
+    parser.add_argument("slice_directory", type=Path)
+    parser.add_argument("--phase", choices=("scaffold", "design", "complete"), default="complete")
+    args = parser.parse_args()
+
+    slice_directory = args.slice_directory.resolve()
+    errors: list[str] = []
+    for relative in REQUIRED_FILES:
+        if not (slice_directory / relative).is_file():
+            errors.append(f"missing required file: {relative}")
+
+    if not errors:
+        validate_scenarios(
+            slice_directory / "scenarios.json", errors, complete=args.phase in {"design", "complete"}
+        )
+        if args.phase == "design":
+            validate_design(slice_directory, errors)
+        elif args.phase == "complete":
+            validate_complete(slice_directory, errors)
+
+    for error in errors:
+        print(f"ERROR: {error}")
+    if errors:
+        print(f"Slice validation failed: {len(errors)} error(s)")
+        return 1
+    print(f"Slice validation passed for phase '{args.phase}': {slice_directory}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

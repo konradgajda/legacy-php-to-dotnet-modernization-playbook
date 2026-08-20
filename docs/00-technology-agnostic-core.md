@@ -22,10 +22,15 @@ Every migration increment should therefore:
 | Migration kernel | Stable across technologies | Risk model, discovery, traceability, fit-gap, verification, rollout, recovery, governance, and learning |
 | Source profile | Replaceable per source stack | Route, dependency, schema, job, UI, runtime, and behavior extraction |
 | Target profile | Replaceable per target stack | Architecture, dependencies, coding conventions, deployment, tests, and validators |
+| Implementation pack | Replaceable per source, target, and workload pairing | Executable workflow, schemas, templates, harnesses, generators, and specialized validators |
 | Migration slice | Short-lived delivery unit | One bounded business capability moved through the kernel using selected profiles |
 | Evidence system | Accumulates across slices | Observations, comparisons, decisions, defects, performance, recovery, and lessons |
 
 Examples of source profiles include PHP/Laravel, Java/Spring, .NET Framework, COBOL, or a proprietary platform. Examples of target profiles include ASP.NET Core, Spring Boot, Node.js, a managed SaaS capability, or a packaged replacement. The kernel should not change merely because those selections change.
+
+An implementation pack binds compatible profiles to one workload shape without redefining the
+kernel. HTTP APIs, event-driven flows, batch workloads, and UIs may need different contracts,
+harnesses, generators, and validators even when they share source or target technologies.
 
 ```mermaid
 flowchart LR

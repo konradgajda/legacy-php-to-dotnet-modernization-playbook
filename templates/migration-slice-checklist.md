@@ -77,6 +77,9 @@
 
 ## Operations
 
+- [ ] Externally owned CI/CD, infrastructure, hosting, credentials, and environment dependencies identify an owner and service-management request.
+- [ ] Expected checks, acceptance evidence, review dates, and current handoff status are recorded.
+- [ ] Organization-specific deployment assets are selected through an approved platform profile rather than invented by the migration slice.
 - [ ] Configuration and secrets are externalized.
 - [ ] Health probes reflect dependency semantics.
 - [ ] Structured logs include correlation identifiers.

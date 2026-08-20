@@ -4,6 +4,11 @@ This is a public, organization-neutral modernization playbook. Keep examples syn
 
 Treat `docs/00-technology-agnostic-core.md` as the stable method and `factory/README.md` as the source/target profile contract. Apply technology-specific instructions only when that profile is selected; do not generalize ASP.NET Core rules to unrelated target stacks.
 
+For a PHP HTTP API to ASP.NET Core migration, use the executable implementation pack under
+`factory/implementation-packs/php-webapi-to-aspnet-core/` and load the `php-dotnet-migration`
+skill. Other workloads, including event-driven flows and UI migrations, require their own
+implementation pack or an explicit fit-gap; do not force Web API assumptions onto them.
+
 Before generating target implementation code, establish a reviewed test strategy against the legacy baseline and demonstrate that its harness detects a controlled known-bad result. Preserve accepted tests as regression controls and add a reproducing test before fixing a discovered defect. Keep Git changes small and reviewable, inspect existing status and diffs, and do not commit, rewrite history, or discard changes unless explicitly requested.
 
 When generating or reviewing a target ASP.NET migration:
@@ -20,3 +25,8 @@ When generating or reviewing a target ASP.NET migration:
 - Keep Mermaid diagrams theme-neutral: use renderer defaults, do not hard-code colors or themes, and express meaning in labels rather than color alone.
 
 Do not place customer source, inventories, evidence, credentials, production-derived data, internal identifiers, or completed customer templates in this repository.
+
+Enterprise pipelines, infrastructure, hosting, and environment access may be owned by other teams.
+Keep required commands and acceptance evidence explicit, record the owner and service-management
+request, and do not invent organization-specific deployment assets when the selected profile does
+not define them.

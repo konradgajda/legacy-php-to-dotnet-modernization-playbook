@@ -2,7 +2,7 @@
 
 A technology-agnostic method for replacing legacy business capabilities with minimum unacceptable risk through inventory, executable architecture, evidence, incremental integration, controlled transition, and continuous learning.
 
-This repository uses legacy PHP to ASP.NET Core and Blazor as a concrete reference profile. Replaceable technology guidance demonstrates the method; it does not define the method.
+This repository uses legacy PHP to ASP.NET Core and Blazor as concrete reference profiles. Its first executable implementation pack covers PHP Web API to ASP.NET Core migration. Replaceable technology guidance and implementation packs demonstrate the method; they do not define it.
 
 ## How to Use the Playbook
 
@@ -12,6 +12,7 @@ Then select or create:
 
 - A **source profile** for technology-specific discovery and behavior capture.
 - A **target profile** for architecture, dependencies, implementation conventions, deployment, and validators.
+- An **implementation pack** when a supported source, target, and workload pairing provides executable scripts, templates, harnesses, and agent workflows.
 - Migration slices that are independently reversible delivery units but integrated increments of one target system.
 
 The PHP, ASP.NET Core, EF Core, Blazor, LINQPad, and golden .NET materials in this repository form the first source/target profile pair.
@@ -55,16 +56,24 @@ Templates are intentionally empty and organization-neutral. Completed customer
 inventories, source captures, designs, and generated deliverables must remain in
 repositories owned by the relevant organization.
 
-## ASP.NET Core Reference Profile
+## Factory And Implementation Packs
 
 - [Migration Factory Profile Contract](factory/README.md)
 - [ASP.NET Migration v1 Target Profile](factory/profiles/aspnet-migration-v1/target-profile.yaml)
 - [Dependency Rules](factory/profiles/aspnet-migration-v1/dependency-rules.md)
 - [Compatibility Rules](factory/rules/compatibility-rules.yaml)
 - [Golden .NET Migration Slice](factory/templates/dotnet-migration-solution/README.md)
+- [PHP Web API to ASP.NET Core Implementation Pack](factory/implementation-packs/php-webapi-to-aspnet-core/README.md)
+- [Implementation Pack Assessment](factory/implementation-packs/php-webapi-to-aspnet-core/docs/implementation-assessment.md)
 - [Repository Agent Guidance](AGENTS.md)
 
-Run `python scripts/validate_playbook.py` to validate YAML, required factory assets, and local documentation links. CI also builds the golden solution and executes its architecture checks on .NET 8.
+Run `python3 scripts/validate_playbook.py` to validate YAML, required factory assets, and local documentation links. CI also builds the golden solution and executes its architecture checks on .NET 8.
+
+The playbook defines required delivery evidence without prescribing one organization's platform.
+Pipeline, infrastructure, hosting, and service-management integration may be supplied by platform
+teams and may differ between Azure Web Apps, Kubernetes, or another approved runtime. A migration
+slice records those dependencies, owners, request references, and acceptance evidence; the current
+implementation focus remains the migrated solution and its locally executable quality controls.
 
 ## Migration Flow Overview
 

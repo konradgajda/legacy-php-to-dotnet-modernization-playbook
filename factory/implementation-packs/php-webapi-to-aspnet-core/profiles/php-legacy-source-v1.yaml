@@ -1,0 +1,40 @@
+schema_version: 1
+
+profile:
+  id: php-legacy-source-v1
+  type: source
+  version: 1.0.0
+  status: active
+  supported_frameworks:
+    - custom-php
+    - lumen
+    - laravel
+
+discovery:
+  required_surfaces:
+    - routes and HTTP methods
+    - middleware, authentication, and authorization
+    - request binding and validation
+    - response status, headers, JSON shape, casing, ordering, and null behavior
+    - controllers, services, repositories, SQL, stored procedures, and transactions
+    - schemas, views, triggers, defaults, collations, and SQL modes
+    - files, queues, email, external HTTP calls, and other side effects
+    - configuration, secrets references, scheduled jobs, and deployment assumptions
+
+behavior_capture:
+  required:
+    - sanitized deterministic fixtures
+    - success, not-found, validation, authorization, dependency-failure, and edge cases
+    - raw request and response evidence where byte-level compatibility matters
+    - database and external side-effect observations
+    - controlled known-bad detection
+
+rules:
+  - id: SRC001
+    rule: Source reading is evidence for hypotheses, not proof of runtime behavior.
+  - id: SRC002
+    rule: Never run mutating discovery against production data.
+  - id: SRC003
+    rule: Do not store credentials, personal data, or unsanitized production payloads.
+  - id: SRC004
+    rule: Record each quirk as preserve, deliberately change, or unresolved.

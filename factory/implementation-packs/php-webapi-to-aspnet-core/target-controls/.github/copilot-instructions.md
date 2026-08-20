@@ -1,0 +1,37 @@
+# Copilot Instructions
+
+Follow `/AGENTS.md`, `/docs/architecture.md`, and `/docs/migration-workflow.md`. Use
+`/profiles/aspnet-core-ef-v1.yaml` only after legacy analysis selects it through a reviewed
+fit/adapt decision.
+
+This repository and solutions generated from it use contract-first migration slices. Do not
+start target implementation or generate target projects until the slice has a reviewed legacy
+analysis, baseline, sanitized fixtures, repeatable test commands, demonstrated known-bad
+detection, architecture decision, implementation plan, observability plan, and design approval.
+
+Preserve documented wire behavior exactly unless an approved decision explicitly changes it.
+Keep legacy quirks in `Compatibility`; never spread them through controllers, domain logic, or
+persistence entities. Report unresolved architecture or parity fit-gaps instead of inventing a
+dependency or silently normalizing behavior.
+
+Treat intentional staged omissions as governed deferred capabilities. Require a decision ID,
+reason, owner, target stage, review date, safeguards, monitoring, and acceptance criteria. An
+approved deferred authentication or identity stage is not an instruction to implement it early.
+
+When a user supplies legacy/target repositories or requests an endpoint migration, load the
+`php-dotnet-migration` skill and operate incrementally from `migration-input.json`. Treat LINQPad
+as an executable specification and retained regression suite. Use local Docker databases, HTTP
+and database-state comparison, persisted evidence, and mandatory write-fixture restoration.
+
+Produce production-grade code as a senior .NET engineer. Apply `/AGENTS.md` anti-pattern rules,
+document LLD/ADRs while implementing, convert lessons into factory controls, measure latency and
+allocations, and enforce coverage, Sonar new-code, vulnerability, secret, and architecture gates.
+
+If enterprise CI/CD, infrastructure, hosting, or environment access is externally owned, preserve
+the required commands and evidence, record the owner and service-management request, and keep the
+handoff visible. Do not generate speculative organization-specific deployment definitions.
+
+Keep this reusable repository organization-neutral. Convert private implementation evidence into a
+freshly written abstraction; do not include source-system names, identifiers, paths, internal URLs,
+real data, logs, screenshots, or proprietary snippets. Run the publication validator before work
+intended for a public remote.

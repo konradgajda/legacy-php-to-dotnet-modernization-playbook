@@ -47,6 +47,17 @@ git grep -ni -E 'password|secret|token|api[_ -]?key|private key|connectionstring
 
 Use a dedicated secret scanner such as Gitleaks or TruffleHog in CI. Pattern searches are a supplement, not a replacement.
 
+For a deterministic repository check, add private organization or customer terms to the ignored
+`.publication-denylist.local` file or `PUBLICATION_DENYLIST` environment variable, then run:
+
+```bash
+python3 scripts/validate_publication.py .
+```
+
+This scanner rejects common workstation paths, private URLs, private-key markers, selected token
+patterns, and configured private terms. It supplements the required provenance, licensing, binary,
+history, and staged-diff review; it cannot prove that publication is authorized.
+
 ## If Sensitive Material Was Committed
 
 1. Stop sharing or pushing the repository.

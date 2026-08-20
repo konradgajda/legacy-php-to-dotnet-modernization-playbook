@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "strictReleaseBuildPassed": false,
+  "architectureValidationPassed": false,
+  "testsPassed": false,
+  "coverage": {
+    "lineRate": null,
+    "branchRate": null
+  },
+  "parity": {
+    "unapprovedMismatches": null
+  },
+  "sonar": {
+    "qualityGate": "UNKNOWN",
+    "newBugs": null,
+    "newVulnerabilities": null,
+    "newBlockerIssues": null,
+    "newCriticalIssues": null,
+    "unreviewedSecurityHotspots": null
+  },
+  "security": {
+    "detectedSecrets": null,
+    "highVulnerabilities": null,
+    "criticalVulnerabilities": null
+  },
+  "performance": {
+    "samples": null,
+    "baselineP95Milliseconds": null,
+    "targetP95Milliseconds": null,
+    "baselineAllocatedBytes": null,
+    "targetAllocatedBytes": null
+  }
+}

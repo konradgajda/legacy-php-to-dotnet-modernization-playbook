@@ -1,0 +1,125 @@
+schema_version: 1
+
+profile:
+  id: aspnet-core-ef-v1
+  type: target
+  version: 1.0.0
+  status: reference
+
+selection:
+  timing: after_legacy_analysis_and_test_strategy_review
+  outcomes: [fit, adapt, reject]
+  exact_fit_required_for_automatic_scaffolding: true
+  rules:
+    - Select only components justified by observed behavior and approved operational requirements.
+    - Record rejected alternatives and fit-gaps in the slice architecture decision.
+    - An adapted profile requires an explicit component and dependency plan before code generation.
+    - A rejected profile must not influence the target implementation.
+
+runtime:
+  dotnet: 10.0
+  nullable_reference_types: true
+  implicit_usings: true
+  warnings_as_errors_in_ci: true
+  central_package_management: recommended
+
+projects:
+  Api:
+    selection: when_http_transport_is_required
+    owns: [http, authorization, transport mapping, middleware, openapi, composition root]
+    may_reference: [Application, Contracts, Compatibility, Infrastructure.Persistence, Infrastructure.Integrations]
+  Contracts:
+    selection: when_a_public_transport_contract_is_required
+    owns: [public requests, public responses, error envelopes, serialization metadata]
+    may_reference: []
+  Application:
+    selection: when_use_case_orchestration_is_required
+    owns: [use cases, orchestration, validation, result models, persistence ports, integration ports]
+    may_reference: [Domain]
+  Domain:
+    selection: only_when_transport_independent_invariants_are_observed
+    owns: [entities, value objects, invariants, domain services, domain events]
+    may_reference: []
+  Infrastructure.Persistence:
+    selection: when_database_access_is_required
+    owns: [dbcontexts, ef entities, entity configuration, migrations, repositories, transactions]
+    may_reference: [Application, Domain]
+  Infrastructure.Integrations:
+    selection: when_external_adapters_are_required
+    owns: [external http, queues, email, files, object storage]
+    may_reference: [Application, Domain]
+  Compatibility:
+    selection: only_when_approved_legacy_behavior_requires_isolation
+    owns: [temporary legacy adapters and wire quirks]
+    may_reference: [Application, Contracts]
+
+architecture_rules:
+  - id: ARCH000
+    rule: Legacy analysis, test strategy, architecture options, staged capabilities, observability, and implementation plan are reviewed before target code generation.
+  - id: ARCH001
+    rule: Controllers invoke one application use case and do not access repositories or DbContext.
+  - id: ARCH002
+    rule: Public API signatures never expose EF entities.
+  - id: ARCH003
+    rule: Application and Domain do not depend on ASP.NET Core or EF Core.
+  - id: ARCH004
+    rule: SaveChanges and transaction ownership remain in Infrastructure.Persistence.
+  - id: ARCH005
+    rule: Repository and integration interfaces are ports owned by Application.
+  - id: ARCH006
+    rule: Compatibility behavior requires an identifier, owner, test, and removal criterion.
+  - id: ARCH007
+    rule: All I/O is asynchronous and propagates CancellationToken.
+  - id: ARCH008
+    rule: Mapping methods are pure and perform no I/O.
+  - id: ARCH009
+    rule: Application models are transport-neutral and Application does not reference Contracts.
+  - id: ARCH010
+    rule: Writes return affected-row or concurrency outcomes and never silently ignore disappearance.
+  - id: ARCH011
+    rule: Current time comes from TimeProvider or an application clock port.
+  - id: ARCH012
+    rule: Post-write re-reads require evidence of database-generated response state.
+  - id: ARCH013
+    rule: Intentional deferred capabilities require an approved owner, target stage, review date, safeguards, monitoring, and acceptance criteria.
+  - id: ARCH014
+    rule: Diagnostic verbosity is configurable, narrow, audited, time-bound, redacted, and automatically restored to its production level.
+
+required_test_suites:
+  - unit
+  - architecture
+  - contract
+  - integration
+  - legacy-differential
+
+delivery_ownership:
+  solution_team_owns:
+    - migration design and implementation
+    - locally executable build, test, architecture, parity, and evidence commands
+    - explicit requirements for rollout, rollback, observability, and recovery
+  may_be_externally_owned:
+    - enterprise CI/CD pipelines
+    - infrastructure and hosting
+    - credentials and environment access
+    - production deployment and platform controls
+  required_handoff_metadata:
+    - owner
+    - service-management request or decision reference
+    - expected checks and acceptance evidence
+    - status and review date
+  platform_rule: Select an organization-approved platform profile; do not generate speculative deployment assets.
+
+quality_gates:
+  - restore with locked dependencies in CI
+  - strict release build
+  - dependency and vulnerability audit
+  - architecture tests
+  - contract parity for changed endpoints
+  - integration tests for changed persistence or side effects
+  - retained LINQPad regression with zero unapproved mismatch
+  - minimum 90 percent line and branch coverage for hand-written testable new code
+  - passing Sonar new-code quality gate and reviewed security hotspots
+  - zero committed secrets and zero high or critical dependency vulnerabilities
+  - measured endpoint latency and allocation budgets
+  - deployment health, observability, rollback, and recovery evidence
+  - organization-neutral publication validation and human provenance review for public artifacts

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "migrationId": "example-api",
+  "solutionName": "Example",
+  "targetFramework": "net10.0",
+  "legacyRepository": "/absolute/path/to/legacy-php",
+  "targetRepository": "/absolute/path/to/new-dotnet-api",
+  "legacyApi": {
+    "baseUrl": "http://127.0.0.1:8080",
+    "startCommand": ["docker", "compose", "up", "-d", "legacy-api"],
+    "healthPath": "/health"
+  },
+  "targetApi": {
+    "baseUrl": "http://127.0.0.1:5188",
+    "startCommand": ["dotnet", "run", "--project", "src/Example.Api"],
+    "healthPath": "/health/ready"
+  },
+  "databases": [
+    {
+      "id": "legacy-mysql",
+      "composeFile": "/absolute/path/to/database/docker-compose.yml",
+      "services": ["mysql-legacy"],
+      "environmentVariablePrefixes": ["LegacyMySql__"],
+      "resetCommand": ["docker", "compose", "exec", "-T", "mysql-legacy", "sh", "-c", "<project-specific reset command>"]
+    }
+  ],
+  "linqPad": {
+    "harnessDirectory": "/absolute/path/to/linqpad-harnesses",
+    "sharedKit": "_ParityHarnessKit.linq",
+    "runnerCommand": []
+  },
+  "inputData": [
+    {
+      "id": "sanitized-fixtures",
+      "description": "Synthetic or sanitized IDs and payloads supplied by the migration owner",
+      "location": "/absolute/path/to/sanitized-input.json"
+    }
+  ],
+  "safety": {
+    "localOnly": true,
+    "allowDatabaseWrites": true,
+    "restoreAfterWriteScenarios": true
+  }
+}
