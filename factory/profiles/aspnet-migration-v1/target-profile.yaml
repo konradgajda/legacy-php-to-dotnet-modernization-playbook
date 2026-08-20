@@ -1,0 +1,130 @@
+schema_version: 1
+
+profile:
+  id: aspnet-migration-v1
+  type: target
+  version: 1.0.0
+  kernel_compatibility: 1.x
+  status: starter
+  description: Layered ASP.NET Core migration profile for controlled legacy replacement.
+
+runtime:
+  dotnet: 8.0-or-later
+  nullable_reference_types: true
+  implicit_usings: true
+  treat_warnings_as_errors: true
+
+projects:
+  - name: Api
+    owns:
+      - HTTP binding and authorization
+      - Invocation of one application use case
+      - Translation of application results to HTTP responses
+    allowed_project_dependencies:
+      - Application
+      - Contracts
+      - Compatibility
+    forbidden_packages:
+      - Microsoft.EntityFrameworkCore
+
+  - name: Contracts
+    owns:
+      - Public request, response, and error contracts
+      - Serialization compatibility metadata
+    allowed_project_dependencies: []
+    forbidden_packages:
+      - Microsoft.AspNetCore.App
+      - Microsoft.EntityFrameworkCore
+
+  - name: Application
+    owns:
+      - Use cases, commands, queries, orchestration, and validation
+      - Ports for persistence and external integrations
+    allowed_project_dependencies:
+      - Contracts
+      - Domain
+    forbidden_packages:
+      - Microsoft.AspNetCore.App
+      - Microsoft.EntityFrameworkCore
+
+  - name: Domain
+    owns:
+      - Entities, value objects, invariants, domain services, and events
+    allowed_project_dependencies: []
+    forbidden_packages:
+      - Microsoft.AspNetCore.App
+      - Microsoft.EntityFrameworkCore
+
+  - name: Infrastructure.Persistence
+    owns:
+      - DbContext, EF configuration, migrations, and persistence adapters
+    allowed_project_dependencies:
+      - Application
+      - Contracts
+      - Domain
+    forbidden_packages: []
+
+  - name: Infrastructure.Integrations
+    owns:
+      - External API, queue, storage, email, and file adapters
+    allowed_project_dependencies:
+      - Application
+      - Contracts
+      - Domain
+    forbidden_packages: []
+
+  - name: Compatibility
+    owns:
+      - Temporary legacy transport and serialization behavior
+    allowed_project_dependencies:
+      - Contracts
+    forbidden_packages:
+      - Microsoft.EntityFrameworkCore
+
+  - name: CompositionRoot
+    owns:
+      - Dependency injection registration and implementation wiring
+    allowed_project_dependencies:
+      - Api
+      - Application
+      - Compatibility
+      - Contracts
+      - Infrastructure.Integrations
+      - Infrastructure.Persistence
+    forbidden_packages: []
+
+architecture_rules:
+  - id: ARCH001
+    rule: Controllers must not depend on DbContext, repositories, or integration implementations.
+    severity: error
+  - id: ARCH002
+    rule: Public API signatures must not expose persistence entities.
+    severity: error
+  - id: ARCH003
+    rule: Application and Domain must not depend on ASP.NET Core or EF Core.
+    severity: error
+  - id: ARCH004
+    rule: SaveChanges calls are restricted to Infrastructure.Persistence.
+    severity: error
+  - id: ARCH005
+    rule: Domain must not depend on Compatibility.
+    severity: error
+  - id: ARCH006
+    rule: Project dependencies must be declared by this profile.
+    severity: error
+
+compatibility:
+  rules_file: ../../rules/compatibility-rules.yaml
+  require_test: true
+  require_owner: true
+  require_removal_criterion: true
+
+validation:
+  required_test_suites:
+    - architecture
+    - contract
+    - integration
+  commands:
+    restore: dotnet restore --locked-mode
+    build: dotnet build --no-restore
+    test: dotnet test --no-build

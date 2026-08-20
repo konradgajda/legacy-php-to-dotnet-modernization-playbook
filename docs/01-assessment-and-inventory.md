@@ -2,13 +2,13 @@
 
 ## Objective
 
-Before writing any .NET code, fully understand what you're migrating. This phase produces a **Migration Inventory** — the single source of truth for every application in the pipeline.
+Before writing target code, fully understand the source system and its runtime behavior. This phase produces a **Migration Inventory** — the single source of truth for every application in the pipeline.
 
 ## Process Flow
 
 ```mermaid
 flowchart TD
-    A[Start: Identify PHP App] --> B[Application Catalog]
+    A[Start: Identify Legacy Application] --> B[Application Catalog]
     B --> C[Endpoint Inventory]
     C --> D[Dependency Map]
     D --> E[Risk Assessment]
@@ -22,19 +22,13 @@ flowchart TD
     H --> J
     I --> J
 
-    style A fill:#e1f5fe
-    style F fill:#fff3e0
-    style G fill:#c8e6c9
-    style H fill:#fff9c4
-    style I fill:#ffcdd2
-    style J fill:#e8f5e9
 ```
 
 ## Steps
 
 ### 1.1 Application Catalog
 
-For each PHP application, document:
+For each source application, document:
 
 | Field | Description |
 |-------|-------------|
@@ -42,8 +36,8 @@ For each PHP application, document:
 | Purpose | Business function it serves |
 | Users | Approximate user count and roles |
 | Criticality | High / Medium / Low business impact |
-| PHP Version | e.g., 5.6, 7.4, 8.1 |
-| Framework | Laravel, Symfony, CodeIgniter, custom, none |
+| Language/runtime version | e.g., PHP 7.4, Java 8, .NET Framework 4.8, proprietary |
+| Framework/version | Source framework, platform, custom runtime, or none |
 | Database | MySQL, PostgreSQL, SQLite, etc. |
 | External Integrations | Payment gateways, email services, APIs consumed |
 | Authentication | Session-based, JWT, OAuth, custom |
@@ -51,7 +45,7 @@ For each PHP application, document:
 
 ### 1.2 Endpoint Inventory
 
-For each Web API application:
+For each HTTP or API application:
 
 - List every route/endpoint (method + path)
 - Document request/response schemas (or capture samples)
@@ -59,7 +53,8 @@ For each Web API application:
 - Note rate of change (frequently modified vs. stable)
 
 **Tooling suggestions:**
-- Use PHP reflection or framework route commands (`php artisan route:list` for Laravel)
+- Use source-language reflection, framework route commands, static analysis, and runtime discovery
+- For the PHP reference profile, use commands such as `php artisan route:list` for Laravel
 - Capture traffic with a proxy (e.g., mitmproxy, Fiddler) in staging
 - Export OpenAPI/Swagger specs if available
 
@@ -67,7 +62,7 @@ For each Web API application:
 
 For each application:
 
-- List Composer packages and their .NET equivalents (if any)
+- List source packages and their target equivalents or replacement decisions
 - Identify custom libraries shared across apps
 - Map database stored procedures, views, triggers
 - Document cron jobs, queue workers, background tasks
@@ -96,7 +91,7 @@ Rank applications for migration order using:
 
 - [ ] Completed Application Catalog spreadsheet
 - [ ] Endpoint inventory per application
-- [ ] Dependency map with .NET equivalents identified
+- [ ] Dependency map with selected target-profile mappings or unresolved fit-gap decisions identified
 - [ ] Risk assessment scores
 - [ ] Prioritized migration backlog
 

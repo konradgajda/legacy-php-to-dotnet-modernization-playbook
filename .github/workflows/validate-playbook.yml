@@ -1,0 +1,40 @@
+name: Validate playbook
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install validation dependencies
+        run: python -m pip install --requirement requirements-ci.txt
+
+      - name: Validate YAML, factory contracts, and documentation links
+        run: python scripts/validate_playbook.py
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build golden migration solution
+        run: dotnet build factory/templates/dotnet-migration-solution/GoldenMigration.sln
+
+      - name: Validate golden migration architecture
+        run: >-
+          dotnet run --no-build
+          --project factory/templates/dotnet-migration-solution/tests/GoldenMigration.Architecture.Tests/GoldenMigration.Architecture.Tests.csproj

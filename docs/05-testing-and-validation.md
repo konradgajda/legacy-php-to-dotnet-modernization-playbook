@@ -2,7 +2,24 @@
 
 ## Principle
 
-The migration must be **provably correct**. Every migrated endpoint or page must demonstrate behavioral equivalence with the PHP original before going live.
+The migration must be **evidence-backed**. Every migrated capability must provide sufficient behavioral, integration, operational, and recovery evidence against its source contract before promotion. Evidence reduces uncertainty; it does not prove unexercised behavior.
+
+## Test Design Comes Before Target Code
+
+Before implementing an endpoint or feature, create a test strategy that can be executed against the legacy capability and later against the target. Prefer one parameterized contract harness over separate legacy and target scripts so both systems are judged by the same rules.
+
+The pre-implementation gate requires:
+
+- Stable behavior and risk identifiers linked to the specification.
+- Synthetic or approved sanitized fixtures, including failures, boundaries, identities, and side effects.
+- An explicit oracle: assertions, snapshots, invariants, or a versioned canonical comparer.
+- A legacy baseline with commands, environment, fixture version, results, and known limitations.
+- A controlled negative check proving that the harness detects an intentionally wrong response, state change, authorization result, or dependency outcome.
+- Review of which legacy quirks are required compatibility and which are deliberate target changes.
+
+The harness does not need to cover every risk before coding, but the untested risks and compensating controls must be visible. A test that cannot fail for the right reason does not satisfy this gate.
+
+Commit or otherwise checkpoint the reviewed specification, harness, fixtures, and baseline before target implementation. Keep implementation increments small, inspect their diffs, and rerun the appropriate tests at each Git checkpoint.
 
 ## Testing Pyramid for Migration
 
@@ -25,8 +42,8 @@ flowchart TD
     B -->|Fail| Fix1[Fix .NET Code]
     Fix1 --> B
 
-    C -->|< 1% mismatch| D[Load Test]
-    C -->|> 1% mismatch| Fix2[Investigate Differences]
+    C -->|"< 1% mismatch"| D[Load Test]
+    C -->|"> 1% mismatch"| Fix2[Investigate Differences]
     Fix2 --> C
 
     D -->|P95 ≤ PHP baseline| E[Shadow Mode Gate ✅]
@@ -43,10 +60,6 @@ flowchart TD
     I -->|Stable| J[Decommission PHP ✅]
     I -->|Issues found| H
 
-    style E fill:#c8e6c9
-    style G fill:#c8e6c9
-    style J fill:#c8e6c9
-    style H fill:#ffcdd2
 ```
 
 ## Response Comparison Architecture
@@ -64,9 +77,6 @@ flowchart LR
     Compare -->|No ❌| Log2[Log Diff + Alert]
     Log2 --> Store[(Diff Store)]
 
-    style Compare fill:#fff3e0
-    style Log1 fill:#c8e6c9
-    style Log2 fill:#ffcdd2
 ```
 
 ## Test Types
@@ -92,7 +102,7 @@ public class ContractTests : IClassFixture<WebApplicationFactory<Program>>
 
 ### 5.2 Response Comparison Tests
 
-Automated comparison between PHP and .NET responses:
+Automated comparison between PHP and .NET responses must use the same canonicalization rules as shadow validation. Compare status, selected headers, media type, and parsed body semantics rather than relying on raw JSON text equality.
 
 ```csharp
 public class ResponseComparisonTests
@@ -103,16 +113,17 @@ public class ResponseComparisonTests
         var phpResponse = await _phpClient.GetAsync("/api/users?page=1");
         var dotnetResponse = await _dotnetClient.GetAsync("/api/users?page=1");
 
-        var phpJson = await phpResponse.Content.ReadAsStringAsync();
-        var dotnetJson = await dotnetResponse.Content.ReadAsStringAsync();
+        var comparison = await _contractComparer.CompareAsync(
+          "get-users",
+          phpResponse,
+          dotnetResponse);
 
-        // Use a JSON diff library that ignores field ordering
-        var diff = JsonDiffPatch.Diff(phpJson, dotnetJson);
-
-        diff.Should().BeNull("responses should be identical");
+        comparison.UnapprovedDifferences.Should().BeEmpty();
     }
 }
 ```
+
+    The comparer owns parsing, array-order rules, timestamp and numeric tolerances, redaction, and approved deviations. Never add a global ignore rule merely to make a failing endpoint pass. See [Canonical Response Comparison](05b-canonical-response-comparison.md).
 
 ### 5.3 Load / Performance Tests
 
@@ -145,18 +156,23 @@ For endpoints that write data:
 
 ### 5.5 Regression Test Suite
 
-Build a regression suite that runs on every deployment:
+Every accepted slice contributes its reusable tests to the regression suite. Do not discard migration tests after cutover. Classify them into fast per-change checks and broader pre-merge, deployment, scheduled, or release-gate suites:
 
 - Happy path for every migrated endpoint
 - Error cases (404, 400, 401, 403, 500)
 - Edge cases discovered during shadow mode
 - Boundary values (empty strings, nulls, max lengths)
+- Every escaped defect, unexplained mismatch, or refactoring regression reproduced before its fix
+
+Before a large refactoring, record a green baseline revision and test result. Refactor in reviewable, behavior-preserving increments; rerun the fast suite after each increment and the broader suite before merge. Keep migrations and unrelated refactoring in separate changes unless the combined risk is explicitly reviewed.
 
 ## Validation Gates
 
 Before promoting an endpoint from one stage to the next:
 
-| Gate | Shadow → Canary | Canary → Full | Full → Retired |
+The values below are starting examples, not universal standards. Each target profile must define the denominator, minimum request count, observation window, criticality adjustments, and treatment of approved differences. A low-volume critical endpoint may require zero unexplained mismatches even when a percentage appears acceptable.
+
+| Example gate | Shadow → Canary | Canary → Full | Full → Retired |
 |------|-----------------|---------------|----------------|
 | Contract tests passing | ✅ | ✅ | ✅ |
 | Response mismatch rate | < 1% | < 0.1% | 0% for 2 weeks |
@@ -198,8 +214,11 @@ jobs:
 
 ## Deliverables
 
+- [ ] Pre-implementation testability gate reviewed
+- [ ] Legacy characterization baseline and negative harness check recorded
 - [ ] Contract test suite per migrated endpoint
 - [ ] Response comparison pipeline running in CI
 - [ ] Load test baseline captured for PHP
 - [ ] Validation gates documented and enforced
 - [ ] Regression suite growing with each migration
+- [ ] Starting revision, test-asset checkpoint, and implementation pull request are traceable

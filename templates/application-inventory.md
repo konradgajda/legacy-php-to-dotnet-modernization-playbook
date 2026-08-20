@@ -7,6 +7,9 @@
 - Data classification:
 - Criticality: Low / Medium / High
 - Migration status: Candidate / Discovery / Planned / In progress / Cut over / Decommissioned
+- Migration kernel/version:
+- Source profile/version:
+- Target profile/version:
 
 ## Runtime
 
@@ -69,11 +72,34 @@
 | Authentication | Direct / Adapt / Redesign | |
 | Deployment | Direct / Adapt / Redesign | |
 
+## Coexistence Contracts
+
+| Contract | Selected approach | Owner | Evidence/decision | Open risk |
+| --- | --- | --- | --- | --- |
+| Authentication and authorization | | | | |
+| Data and schema | | | | |
+| Routing, failback, and observability | | | | |
+| Canonical response comparison | | | | |
+| Non-HTTP workload ownership | | | | |
+| Incident and data recovery | | | | |
+
+## Traceability
+
+- Migration traceability matrix:
+- Intermediate migration model/version:
+- Architecture validation command:
+- Contract/parity validation command:
+- Customer evidence repository or system of record:
+
 ## Exit Criteria
 
 - [ ] Ownership confirmed.
 - [ ] Data classification approved.
 - [ ] Interfaces and callers inventoried.
 - [ ] Runtime and dependency versions verified.
+- [ ] Identity, data, routing, and non-HTTP ownership contracts selected.
+- [ ] Baselines include representative traffic periods and sample counts.
 - [ ] Migration and rollback strategies selected.
+- [ ] Data and side-effect recovery are feasible and owned.
+- [ ] Target profile and validation commands are recorded.
 - [ ] Unknowns have owners and due dates.

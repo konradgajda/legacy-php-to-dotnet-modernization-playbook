@@ -4,6 +4,10 @@
 - Status: Not started / In progress / Shadow / Canary / Cut over / Decommissioned
 - Fit-gap: Directly mappable / Adaptation required / Redesign required
 - Owner:
+- Migration kernel/version:
+- Source profile/version:
+- Target profile/version:
+- Contract/comparer version:
 
 ## Purpose
 
@@ -15,10 +19,12 @@ Describe what the endpoint does, who calls it, and the business outcome.
 | --- | --- | --- |
 | Method and route | | |
 | Authentication | | |
+| Authorization | | |
 | Request content types | | |
 | Success status/body | | |
 | Error statuses/bodies | | |
 | Relevant headers | | |
+| Caching/rate limits | | |
 
 ## Request Fields
 
@@ -56,6 +62,17 @@ Use synthetic examples only.
 | --- | --- | --- | --- |
 | | | | |
 
+### Data and Concurrency
+
+| Concern | Legacy behavior | Target decision | Test/evidence |
+| --- | --- | --- | --- |
+| Authoritative writer | | | |
+| Isolation and locking | | | |
+| Optimistic concurrency | | | |
+| Deadlock/retry behavior | | | |
+| Audit or migration marker | | | |
+| Cache/index invalidation | | | |
+
 ## Dependencies
 
 | Role | Dependency | Operation | Failure behavior |
@@ -67,6 +84,32 @@ Use synthetic examples only.
 | Behavior | Preserve / Change | Reason | Decision record |
 | --- | --- | --- | --- |
 | | | | |
+
+## Canonical Comparison
+
+- Eligible methods/statuses/cohorts:
+- Required and ignored headers:
+- Array ordering/key rules:
+- Null, missing, empty, timestamp, and numeric rules:
+- Sensitive-field redaction:
+- Approved difference IDs:
+- Minimum sample count and observation window:
+- Maximum unapproved differences and comparison errors:
+
+## Pre-Implementation Testability Gate
+
+- Starting revision:
+- Test-assets revision:
+- Harness location and command:
+- Fixture/corpus version and provenance:
+- Legacy baseline environment and result:
+- Oracle or canonical comparer version:
+- Controlled known-bad case and observed failure:
+- Untested risks and compensating controls:
+- Test-strategy reviewer and decision:
+- Legacy quirks preserved, deliberately changed, or unresolved:
+
+Do not begin target implementation until the harness can exercise the highest-risk behavior against the legacy baseline and has demonstrated that it detects a controlled wrong result. Newly discovered defects require a reproducing test before the fix. Accepted tests remain in the regression suite for later refactoring.
 
 ## Target Mapping
 
@@ -89,16 +132,30 @@ Use synthetic examples only.
 | Dependency failure | | |
 | Write-state verification | | |
 | Concurrency/idempotency | | |
+| Authorization allow/deny matrix | | |
+| Canonical response comparison | | |
+| Routing timeout/failure | | |
+| Recovery/reconciliation rehearsal | | |
 
 ## Rollout
 
 - Shadow strategy:
 - Canary strategy:
+- Canary cohort key and stickiness:
+- Authoritative writer:
+- Routing/failback control:
 - Reconciliation:
 - Rollback trigger:
 - Rollback action:
+- Data/side-effect recovery procedure:
 - Soak period:
 - Decommission criteria:
+
+## Traceability
+
+| Behavior/rule ID | Legacy evidence | Target artifact | Test evidence | Rollout evidence |
+| --- | --- | --- | --- | --- |
+| | | | | |
 
 ## Open Questions
 

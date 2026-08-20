@@ -1,5 +1,7 @@
 # Phase 3A: Layer-by-Layer Migration Strategy
 
+> **Reference profile:** The PHP, C#, EF Core, controller, service, and repository examples illustrate one source/target pair. Other profiles may use different frameworks and architectural vocabulary while retaining explicit responsibilities, dependency direction, behavioral evidence, and executable validation.
+
 ## Overview
 
 This is the practical execution strategy for migrating a legacy PHP Web API that follows a layered architecture:
@@ -35,17 +37,6 @@ flowchart TD
     C3 --> D1 --> D2 --> D3 --> D4
     D4 --> B1 --> B2 --> B3
 
-    style S0 fill:#e1bee7
-    style C1 fill:#bbdefb
-    style C2 fill:#bbdefb
-    style C3 fill:#bbdefb
-    style D1 fill:#c8e6c9
-    style D2 fill:#c8e6c9
-    style D3 fill:#c8e6c9
-    style D4 fill:#c8e6c9
-    style B1 fill:#fff9c4
-    style B2 fill:#fff9c4
-    style B3 fill:#fff9c4
 ```
 
 ---
@@ -353,16 +344,21 @@ public class AppDbContext : DbContext
 
 ### 2.4 DAL Pattern: Repository (Optional)
 
-If the PHP app uses a Repository pattern, mirror it:
+Select the data-access pattern in the target profile. Do not mirror a legacy repository automatically: EF Core already provides repository and unit-of-work behavior, while explicit repositories can be useful when they protect aggregate boundaries, isolate a specialized query mechanism, or form an application port. Avoid generic CRUD repositories that only rename `DbSet` operations.
+
+If the target profile requires an explicit repository, keep the interface in the application boundary and the EF Core implementation in `Infrastructure.Persistence`:
 
 ```csharp
 public interface IUserRepository
 {
-    Task<User?> GetByIdAsync(int id);
-    Task<(List<User> Items, int Total)> GetPagedAsync(int page, int pageSize);
-    Task<User> AddAsync(User user);
-    Task UpdateAsync(User user);
-    Task<bool> DeleteAsync(int id);
+    Task<User?> GetByIdAsync(int id, CancellationToken cancellationToken);
+    Task<(List<User> Items, int Total)> GetPagedAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken);
+    Task<User> AddAsync(User user, CancellationToken cancellationToken);
+    Task UpdateAsync(User user, CancellationToken cancellationToken);
+    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken);
 }
 
 public class UserRepository : IUserRepository
@@ -371,40 +367,43 @@ public class UserRepository : IUserRepository
 
     public UserRepository(AppDbContext context) => _context = context;
 
-    public async Task<User?> GetByIdAsync(int id)
-        => await _context.Users.FindAsync(id);
+    public async Task<User?> GetByIdAsync(int id, CancellationToken cancellationToken)
+        => await _context.Users.FindAsync([id], cancellationToken);
 
-    public async Task<(List<User> Items, int Total)> GetPagedAsync(int page, int pageSize)
+    public async Task<(List<User> Items, int Total)> GetPagedAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
     {
-        var total = await _context.Users.CountAsync();
+        var total = await _context.Users.CountAsync(cancellationToken);
         var items = await _context.Users
             .OrderByDescending(u => u.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return (items, total);
     }
 
-    public async Task<User> AddAsync(User user)
+    public async Task<User> AddAsync(User user, CancellationToken cancellationToken)
     {
         _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
         return user;
     }
 
-    public async Task UpdateAsync(User user)
+    public async Task UpdateAsync(User user, CancellationToken cancellationToken)
     {
         _context.Users.Update(user);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken)
     {
-        var user = await _context.Users.FindAsync(id);
+        var user = await _context.Users.FindAsync([id], cancellationToken);
         if (user is null) return false;
         _context.Users.Remove(user);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
         return true;
     }
 }

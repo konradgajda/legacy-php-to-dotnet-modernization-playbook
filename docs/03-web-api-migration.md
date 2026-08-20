@@ -1,5 +1,7 @@
 # Phase 3: Web API Migration (Endpoint-by-Endpoint)
 
+> **Reference profile:** This chapter applies the technology-agnostic migration kernel to legacy PHP HTTP APIs and an ASP.NET Core target. For another technology pair, preserve the slice lifecycle, evidence, single-writer, verification, transition, and learning rules while replacing stack-specific implementation details.
+
 ## Principle
 
 Migrate one endpoint at a time. Never rewrite more than you can test and roll back in a single sprint.
@@ -118,38 +120,27 @@ PHP is loosely typed. Expect these common issues:
 
 ### 3.4 Parallel Validation (Shadow Mode)
 
-Run both systems simultaneously and compare:
+For side-effect-free reads, send equivalent requests to both systems, return the PHP response to the client, and compare the .NET response out of band. The comparison path must not increase client latency or make target availability part of the legacy request's success path.
 
-```csharp
-// Middleware that calls PHP and compares responses
-public class ShadowComparisonMiddleware
-{
-    public async Task InvokeAsync(HttpContext context)
-    {
-        // Get .NET response
-        var dotnetResponse = await GetDotNetResponse(context);
+| Concern | Required behavior |
+| --- | --- |
+| Authoritative response | Return the legacy response until the endpoint enters canary mode |
+| Eligible methods | Duplicate `GET` and `HEAD` only by default |
+| Writes | Never duplicate live `POST`, `PUT`, `PATCH`, or `DELETE` requests unless the target is explicitly side-effect-suppressed |
+| Request fidelity | Preserve identity, tenant, locale, headers, query order semantics, and body bytes required by the contract |
+| Isolation | Apply a shorter target timeout and never fail the legacy response when target comparison fails |
+| Correlation | Record one comparison ID across gateway, legacy, target, and diff result |
+| Sensitive data | Redact or hash protected fields before storing comparison evidence |
 
-        // Call PHP in background
-        var phpResponse = await _phpClient.ForwardRequest(context.Request);
+Validate writes with synthetic scenarios, a sanitized database copy, transaction rollback where supported, or captured requests replayed in an isolated environment. Canary mode should keep exactly one authoritative writer for each request.
 
-        // Compare and log differences
-        if (!ResponsesMatch(dotnetResponse, phpResponse))
-        {
-            _logger.LogWarning("Response mismatch for {Path}", context.Request.Path);
-            await _diffStore.SaveDiff(context.Request, dotnetResponse, phpResponse);
-        }
-
-        // Always serve .NET response (or PHP if in shadow mode)
-        await WriteResponse(context, dotnetResponse);
-    }
-}
-```
+See [Canonical Response Comparison](05b-canonical-response-comparison.md) for normalization and mismatch rules.
 
 ### 3.5 Route Traffic to .NET
 
 Once validation passes:
 
-1. **Shadow mode** (1-2 weeks): Both receive traffic, compare responses
+1. **Shadow mode**: Duplicate eligible reads, serve PHP responses, and compare .NET responses out of band
 2. **Canary** (1 week): 10% → 25% → 50% → 100% of real traffic to .NET
 3. **Full cutover**: All traffic to .NET
 4. **Soak period** (2-4 weeks): Monitor before decommissioning PHP

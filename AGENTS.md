@@ -1,0 +1,22 @@
+# Repository Agent Guidance
+
+This is a public, organization-neutral modernization playbook. Keep examples synthetic and follow [Publication Safety](docs/10-publication-safety.md).
+
+Treat `docs/00-technology-agnostic-core.md` as the stable method and `factory/README.md` as the source/target profile contract. Apply technology-specific instructions only when that profile is selected; do not generalize ASP.NET Core rules to unrelated target stacks.
+
+Before generating target implementation code, establish a reviewed test strategy against the legacy baseline and demonstrate that its harness detects a controlled known-bad result. Preserve accepted tests as regression controls and add a reproducing test before fixing a discovered defect. Keep Git changes small and reviewable, inspect existing status and diffs, and do not commit, rewrite history, or discard changes unless explicitly requested.
+
+When generating or reviewing a target ASP.NET migration:
+
+- For the ASP.NET Core reference profile, treat `factory/profiles/aspnet-migration-v1/target-profile.yaml` as the architecture source of truth.
+- Keep controllers limited to HTTP binding, authorization, one application use-case invocation, and response translation.
+- Put public request, response, and error DTOs in `Contracts`; never expose persistence entities.
+- Keep `Application` and `Domain` independent of ASP.NET Core and EF Core.
+- Keep EF Core, commits, and repository implementations in `Infrastructure.Persistence`.
+- Put temporary legacy transport quirks in `Compatibility` with a migration ID, owner, test, and removal criterion.
+- Preserve one authoritative writer during coexistence and never duplicate live write side effects for shadow validation.
+- Stop and report a fit-gap when the profile does not cover a required dependency or pattern.
+- Do not mark a migration complete until architecture, contract, integration, recovery, and publication-safety checks pass.
+- Keep Mermaid diagrams theme-neutral: use renderer defaults, do not hard-code colors or themes, and express meaning in labels rather than color alone.
+
+Do not place customer source, inventories, evidence, credentials, production-derived data, internal identifiers, or completed customer templates in this repository.

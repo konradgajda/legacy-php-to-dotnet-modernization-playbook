@@ -30,16 +30,16 @@ gantt
 
 ```mermaid
 flowchart TD
-    A[🚨 Issue Detected] --> B{Error rate > 5%?}
+    A[🚨 Issue Detected] --> B{Immediate rollback threshold exceeded?}
 
     B -->|Yes| C[🔴 Immediate Rollback]
-    B -->|No| D{P99 latency > 3x baseline?}
+    B -->|No| D{Latency SLO breached?}
 
     D -->|Yes| C
-    D -->|No| E{Data corruption?}
+    D -->|No| E{Data integrity violation?}
 
     E -->|Yes| F[🔴 Rollback + Data Recovery]
-    E -->|No| G{Error rate > 1%?}
+    E -->|No| G{Warning threshold exceeded?}
 
     G -->|Yes| H[🟡 Investigate - 30 min window]
     G -->|No| I[🟢 Monitor - likely transient]
@@ -53,10 +53,6 @@ flowchart TD
     K --> L[Post-mortem & fix]
     L --> M[Re-attempt cutover]
 
-    style C fill:#ffcdd2
-    style F fill:#ffcdd2
-    style H fill:#fff9c4
-    style I fill:#c8e6c9
 ```
 
 ## Cutover Process
@@ -71,6 +67,8 @@ flowchart TD
 - [ ] Feature flags configured (if using)
 
 ### 6.2 Cutover Stages
+
+The following is an example schedule. Use traffic volume, criticality, business calendar, and the minimum evidence defined by the target profile to set actual stage durations.
 
 ```
 Day 0:  Shadow mode enabled (both receive traffic, compare responses)
@@ -90,19 +88,9 @@ Adjust timeline based on endpoint criticality:
 
 ### 6.3 Feature Flags
 
-Use feature flags for instant rollback without deployment:
+Use a feature flag or equivalent routing configuration for rollback without deployment. Apply it at the gateway or routing control plane rather than scattering routing decisions through application business code. Define one source of truth, propagation time, audit history, access control, and fail-safe behavior if the configuration service is unavailable. During coexistence, the safe default is normally the proven PHP route.
 
-```csharp
-// LaunchDarkly, Azure App Configuration, or custom
-if (await _featureFlags.IsEnabled("use-dotnet-users-api"))
-{
-    // Route to .NET
-}
-else
-{
-    // Route to PHP (fallback)
-}
-```
+See [Production Routing and Observability](02c-routing-and-observability.md).
 
 ## Rollback Procedures
 
@@ -130,6 +118,8 @@ If the .NET endpoint wrote corrupt data:
 3. Restore from point-in-time backup or apply corrective scripts
 4. Verify data integrity before re-enabling
 
+The endpoint specification must identify writes by migration ID or another auditable marker before cutover. Follow [Incident and Data Recovery](06a-incident-and-data-recovery.md) for containment, reconciliation, corrective scripts, and recovery verification.
+
 ### Full Application Rollback
 
 If the entire .NET service is unstable:
@@ -142,6 +132,8 @@ If the entire .NET service is unstable:
 ## Monitoring During Cutover
 
 ### Key Metrics to Watch
+
+The following values are illustrative starting points. Replace them with endpoint-specific SLOs and rollback thresholds approved before canary traffic begins.
 
 | Metric | Alert Threshold | Action |
 |--------|----------------|--------|

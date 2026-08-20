@@ -1,12 +1,16 @@
 # Phase 5A: LINQPad-Based Validation Testing
 
+> **Validation adapter:** LINQPad, Docker, PHP, and .NET are tools in the reference profile. Any replacement harness is valid when it uses the same canonical comparison rules, sanitized evidence, deterministic fixtures, write isolation, reconciliation, and promotion criteria.
+
 ## Overview
 
 Use **LINQPad 8 Pro** as the primary testing workbench for migration validation. LINQPad provides direct database access, C# scripting, and rapid iteration — ideal for comparing thousands of API responses between PHP (legacy) and .NET (new).
 
 ## Architecture
 
-Both the legacy PHP API and the new .NET API run in Docker containers connected to the **same database copy**. This guarantees that GET responses should be identical — proving 1:1 migration fidelity at scale.
+Both the legacy PHP API and the new .NET API run in Docker containers connected to the **same synthetic or approved sanitized database copy**. Deterministic GET responses should match after contract-specific canonicalization, providing strong parity evidence over the exercised records and inputs.
+
+Never use production or production-derived personal or confidential data unless an approved internal data-handling process explicitly permits it. Test databases, reports, and captured payloads must remain outside this public repository.
 
 ```mermaid
 flowchart TD
@@ -33,21 +37,16 @@ flowchart TD
     LP -->|"POST/PUT/DELETE"| DotNet
     LP -->|Verify state| DB
 
-    style LP fill:#fff9c4,stroke:#f9a825,stroke-width:2px
-    style PHP fill:#ffcdd2
-    style DotNet fill:#c8e6c9
-    style DB fill:#bbdefb
-    style Report fill:#e1f5fe
 ```
 
 ### Why Same Database Matters
 
 | Approach | Benefit |
 |----------|---------|
-| Both APIs → same DB | Eliminates data sync issues; responses **must** be identical |
-| Scale to N records | Proves migration at full dataset volume, not just happy-path samples |
+| Both APIs → same DB | Removes data synchronization as one comparison variable; deterministic contract values should be equivalent after canonicalization |
+| Scale to N records | Expands evidence across the available dataset, beyond happy-path samples |
 | Docker isolation | No risk to production; reproducible environment |
-| Deterministic | Same input data → same expected output → provable 1:1 fidelity |
+| Deterministic | Same input data makes differences reproducible and diagnosable |
 
 ---
 
@@ -132,16 +131,15 @@ flowchart TD
     PHP -->|"Response A"| Compare{A == B ?}
     DotNet -->|"Response B"| Compare
 
-    Compare -->|"✅ For ALL N records"| Proof[1:1 Migration Proven]
+    Compare -->|"✅ For ALL N records"| Proof[Read-Parity Evidence for Corpus]
     Compare -->|"❌ Any mismatch"| Fix[Investigate & Fix .NET]
     Fix --> DotNet
 
-    style Proof fill:#c8e6c9,stroke:#4caf50,stroke-width:2px
-    style Fix fill:#ffcdd2
-    style DB fill:#bbdefb
 ```
 
-> **If every GET request across N records returns identical responses from both PHP and .NET — the migration is provably correct.**
+> **If every exercised GET request matches after approved canonicalization, the migration has strong read-parity evidence for that corpus. It does not prove untested inputs, authorization, writes, concurrency, side effects, or operational behavior.**
+
+Use the rules in [Canonical Response Comparison](05b-canonical-response-comparison.md) so this harness and production shadow comparison classify differences consistently.
 
 ### Automation Scripts
 
@@ -206,11 +204,11 @@ Write-Host "✅ Database reset. Both APIs reconnected to fresh data."
 
 ---
 
-## Strategy 1: GET Endpoint Mass Comparison (1:1 Proof at Scale)
+## Strategy 1: GET Endpoint Mass Comparison (Read-Parity Evidence at Scale)
 
 ### Concept
 
-Both APIs hit the same database. Query **every record** (or a configurable N) through both APIs. If all responses match, the migration is provably correct.
+Both APIs hit the same database. Query **every record** (or a configurable N) through both APIs. If all responses match after approved canonicalization, the result is strong read-parity evidence for the exercised endpoints, records, identities, and parameters. It does not cover untested behavior or operational conditions.
 
 ```mermaid
 flowchart TD
@@ -232,12 +230,9 @@ flowchart TD
     Next -->|No| Report
 
     Report --> Result{"pass_count == N ?"}
-    Result -->|Yes| Proven["✅ 1:1 PROVEN<br/>All N records match"]
+    Result -->|Yes| Proven["✅ READ PARITY<br/>All exercised records match"]
     Result -->|No| Failed["❌ {failures} / {N} failed"]
 
-    style Proven fill:#c8e6c9,stroke:#4caf50,stroke-width:2px
-    style Failed fill:#ffcdd2
-    style DB fill:#bbdefb
 ```
 
 ### Scaling Strategy
@@ -246,9 +241,9 @@ flowchart TD
 |-------------|---------|---------|
 | Smoke | 10-50 | Quick sanity check during development |
 | Sample | 500-1000 | Validate common patterns and edge cases |
-| Full | ALL records | **Proof of 1:1 fidelity** — run before cutover |
+| Full | ALL available records | Broad read-parity evidence for the selected endpoints and parameters before cutover |
 
-> The power of this approach: if it works for N=10,000 records, you have **statistical certainty** the migration is correct — not just hope from testing a few samples.
+> A large corpus increases coverage and can reveal long-tail data semantics. It is not statistical certainty unless the sampling design supports that claim, and it does not replace authorization, write, concurrency, side-effect, performance, failure, or operational evidence.
 
 ```mermaid
 flowchart TD
@@ -266,9 +261,6 @@ flowchart TD
     Next -->|Yes| Loop
     Next -->|No| Report[Generate Report]
 
-    style LogPass fill:#c8e6c9
-    style LogFail fill:#ffcdd2
-    style Report fill:#e1f5fe
 ```
 
 ### LINQPad Script: GET Comparison Loop
@@ -279,7 +271,7 @@ flowchart TD
 
 const string PhpBaseUrl = "http://localhost:8080";       // PHP container
 const string DotNetBaseUrl = "http://localhost:5001";    // .NET container
-// Both hit the SAME database — responses MUST be identical
+// Both hit the same database; compare using the approved canonical contract.
 
 // Define all endpoints to test (can load from file/DB)
 var endpoints = new[]
@@ -412,9 +404,6 @@ flowchart TD
     Reset -->|Yes - destructive test| Start
     Reset -->|No - additive test| Scenario
 
-    style Start fill:#bbdefb
-    style Assert fill:#fff9c4
-    style LogFail fill:#ffcdd2
 ```
 
 ### LINQPad Script: Write Operation Testing
@@ -594,9 +583,6 @@ flowchart TD
     L --> M[Generate Final Report]
     M --> N[✅ Ready for Shadow Mode]
 
-    style N fill:#c8e6c9,stroke:#4caf50,stroke-width:2px
-    style G fill:#fff9c4
-    style K fill:#ffcdd2
 ```
 
 ---
@@ -650,11 +636,8 @@ LINQPad is great for **exploratory validation and initial migration testing**. M
 
 ```mermaid
 flowchart LR
-    LP[LINQPad Scripts] -->|"Proven stable"| XUnit[xUnit Test Project]
+    LP[LINQPad Scripts] -->|"Validated and repeatable"| XUnit[xUnit Test Project]
     LP -->|"Exploratory/ad-hoc"| LP
     XUnit -->|"CI/CD Pipeline"| Auto[Automated Regression]
 
-    style LP fill:#fff9c4
-    style XUnit fill:#c8e6c9
-    style Auto fill:#e1f5fe
 ```

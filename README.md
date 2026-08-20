@@ -1,88 +1,118 @@
-# Legacy PHP to .NET Modernization Playbook
+# Legacy System Modernization Playbook
 
-How to migrate legacy PHP APIs to ASP.NET Core with minimum regression risk, using inventory, compatibility tests, endpoint-by-endpoint replacement, AI-assisted analysis, and controlled cutover.
+A technology-agnostic method for replacing legacy business capabilities with minimum unacceptable risk through inventory, executable architecture, evidence, incremental integration, controlled transition, and continuous learning.
+
+This repository uses legacy PHP to ASP.NET Core and Blazor as a concrete reference profile. Replaceable technology guidance demonstrates the method; it does not define the method.
+
+## How to Use the Playbook
+
+Start with the [Technology-Agnostic Modernization Core](docs/00-technology-agnostic-core.md). Keep its risk, evidence, traceability, verification, transition, recovery, and learning rules for any source and target technology.
+
+Then select or create:
+
+- A **source profile** for technology-specific discovery and behavior capture.
+- A **target profile** for architecture, dependencies, implementation conventions, deployment, and validators.
+- Migration slices that are independently reversible delivery units but integrated increments of one target system.
+
+The PHP, ASP.NET Core, EF Core, Blazor, LINQPad, and golden .NET materials in this repository form the first source/target profile pair.
+
+Before writing target code for a slice, establish a reviewed test strategy against the legacy baseline and prove that its harness detects a controlled wrong result. Preserve the specification, sanitized fixtures, baseline, implementation increments, and test results as reviewable Git states. Accepted slice tests become regression protection for later integration and refactoring.
 
 ## Playbook Phases
 
 | # | Phase | Description |
 |---|-------|-------------|
+| 0 | [Technology-Agnostic Core](docs/00-technology-agnostic-core.md) | Stable kernel, replaceable profiles, integrated slices, evidence, learning, and optimization cadence |
 | 1 | [Assessment & Inventory](docs/01-assessment-and-inventory.md) | Catalog apps, endpoints, dependencies, and risk |
 | 2 | [Architecture Strategy](docs/02-architecture-strategy.md) | Strangler Fig pattern, YARP routing, database strategy |
+| 2A | [Authentication & Authorization](docs/02a-authentication-and-authorization.md) | Identity trust, claims, permissions, rotation, logout, and parity |
+| 2B | [Data & Schema Coexistence](docs/02b-data-and-schema-coexistence.md) | Shared writes, concurrency, schema evolution, database objects, and caches |
+| 2C | [Routing & Observability](docs/02c-routing-and-observability.md) | Production routing, health, failback, correlation, and telemetry |
 | 3 | [Web API Migration](docs/03-web-api-migration.md) | Endpoint-by-endpoint migration with shadow/canary modes |
 | 3A | [Layer-by-Layer Migration](docs/03a-layer-by-layer-migration.md) | Controllers → DAL (EF Core) → Business layer rebuild |
+| 3B | [Non-HTTP Workloads](docs/03b-non-http-workloads.md) | Jobs, queues, files, webhooks, ownership transfer, and reconciliation |
 | 4 | [Blazor Frontend Migration](docs/04-blazor-frontend-migration.md) | Page-by-page frontend migration to Blazor |
-| 5 | [Testing & Validation](docs/05-testing-and-validation.md) | Contract tests, response comparison, validation gates |
+| 5 | [Testing & Validation](docs/05-testing-and-validation.md) | Pre-implementation testability, contract tests, response comparison, and regression gates |
 | 5A | [LINQPad Validation Testing](docs/05a-linqpad-validation-testing.md) | Mass GET comparison, write scenarios, Docker DB, automation |
+| 5B | [Canonical Response Comparison](docs/05b-canonical-response-comparison.md) | Normalization, approved differences, mismatch metrics, and evidence |
 | 6 | [Cutover & Rollback](docs/06-cutover-and-rollback.md) | Staged rollout, instant rollback, monitoring |
+| 6A | [Incident & Data Recovery](docs/06a-incident-and-data-recovery.md) | Containment, affected-write scoping, correction, and verification |
 | 7 | [AI-Assisted Analysis](docs/07-ai-assisted-analysis.md) | Using AI for code translation and test generation |
 | 8 | [Lessons Learned](docs/08-lessons-learned.md) | Reusable engineering lessons without customer-specific details |
-| 9 | [Migration Factory](docs/09-migration-factory.md) | Operating model, automation boundaries, gates, and metrics |
+| 9 | [Migration Factory](docs/09-migration-factory.md) | Executable architecture contracts, automation boundaries, gates, and metrics |
 | 10 | [Publication Safety](docs/10-publication-safety.md) | Data ownership and public-release review controls |
 
 ## Reusable Templates
 
 - [Application Migration Inventory](templates/application-inventory.md)
 - [Endpoint Migration Specification](templates/endpoint-specification.md)
+- [Non-HTTP Workload Specification](templates/workload-specification.md)
 - [Migration Slice Checklist](templates/migration-slice-checklist.md)
+- [Migration Traceability Matrix](templates/migration-traceability-matrix.md)
+- [Migration Learning Record](templates/migration-learning-record.md)
 
 Templates are intentionally empty and organization-neutral. Completed customer
 inventories, source captures, designs, and generated deliverables must remain in
 repositories owned by the relevant organization.
 
+## ASP.NET Core Reference Profile
+
+- [Migration Factory Profile Contract](factory/README.md)
+- [ASP.NET Migration v1 Target Profile](factory/profiles/aspnet-migration-v1/target-profile.yaml)
+- [Dependency Rules](factory/profiles/aspnet-migration-v1/dependency-rules.md)
+- [Compatibility Rules](factory/rules/compatibility-rules.yaml)
+- [Golden .NET Migration Slice](factory/templates/dotnet-migration-solution/README.md)
+- [Repository Agent Guidance](AGENTS.md)
+
+Run `python scripts/validate_playbook.py` to validate YAML, required factory assets, and local documentation links. CI also builds the golden solution and executes its architecture checks on .NET 8.
+
 ## Migration Flow Overview
 
 ```mermaid
 flowchart LR
-    A[📋 Assessment] --> B[🏗️ Architecture]
-    B --> C[🔌 Web API Migration]
-    B --> D[🖥️ Blazor Frontend]
-    C --> E[🧪 Testing & Validation]
-    D --> E
-    E --> F[🚀 Cutover & Rollback]
-    F --> G[✅ Decommission PHP]
+    A[Assessment] --> B[Target architecture profile]
+    B --> T[Prove test strategy against legacy baseline]
+    T --> C[Capability migration]
+    C --> D[Verification]
+    D --> E[Controlled transition]
+    E --> F[Integration and observation]
+    F --> G[Lessons and factory improvements]
+    G --> C
 
-    style A fill:#e1f5fe
-    style B fill:#f3e5f5
-    style C fill:#e8f5e9
-    style D fill:#e8f5e9
-    style E fill:#fff3e0
-    style F fill:#fce4ec
-    style G fill:#e8f5e9
 ```
 
 ## Strangler Fig Pattern (Core Strategy)
 
 ```mermaid
 graph TB
-    Client[👤 Client] --> Gateway[API Gateway / YARP]
+    Client[Client] --> Gateway[Routing control plane]
 
-    Gateway -->|Migrated endpoints| DotNet[ASP.NET Core Web API]
-    Gateway -->|Not yet migrated| PHP[Legacy PHP API]
+    Gateway -->|Migrated capabilities| Target[Target System]
+    Gateway -->|Not yet migrated| Legacy[Legacy System]
 
-    DotNet --> DB[(Shared Database)]
-    PHP --> DB
+    Target --> Data[(Coexisting Data Boundary)]
+    Legacy --> Data
 
     subgraph Migration Progress
         direction LR
-        S1[Shadow Mode] --> S2[Canary 10%]
-        S2 --> S3[Canary 50%]
+        S1[Shadow Mode] --> S2["Canary 10%"]
+        S2 --> S3["Canary 50%"]
         S3 --> S4[Full Cutover]
-        S4 --> S5[PHP Retired]
+        S4 --> S5[Legacy Capability Retired]
     end
 
-    style Client fill:#e3f2fd
-    style Gateway fill:#fff9c4
-    style DotNet fill:#c8e6c9
-    style PHP fill:#ffcdd2
-    style DB fill:#f5f5f5
 ```
 
 ## Key Principles
 
-- **Strangler Fig Pattern** — run PHP and .NET side-by-side, migrate one endpoint at a time
-- **Always reversible** — instant rollback to PHP at any point
-- **Provably correct** — contract tests and response comparison before cutover
-- **Low risk first** — start with simple apps to build confidence and patterns
+- **Technology-agnostic kernel** — keep strategy stable while source and target profiles change
+- **Strangler Fig Pattern** — coexist and replace bounded capabilities incrementally
+- **Reversible by evidence** — preserve rollback until approved evidence permits retirement
+- **Integrated slices** — deliver independently but reuse and extend the existing target solution
+- **Evidence before confidence** — use contract, differential, operational, and recovery evidence for decisions
+- **Lessons become controls** — convert mistakes into versioned tests, profiles, templates, generators, validators, or runbooks
+- **Architecture is executable** — version target profiles, generate deterministic structure, and enforce boundaries in the build
+- **Optimization has a cadence** — preserve correctness first, then consolidate and optimize measured issues every wave
 
 ## Sources & References
 

@@ -1,4 +1,4 @@
-# Lessons Learned from Legacy API Modernization
+# Lessons Learned from Legacy System Modernization
 
 These lessons are intentionally organization-neutral. They describe repeatable engineering practices without exposing source-system names, internal infrastructure, customer data, or proprietary implementation details.
 
@@ -20,9 +20,9 @@ Contract parity is a transition strategy, not a permanent architectural goal. Is
 
 Reading the legacy controller is not enough. Behavior is often distributed across route registration, middleware, repositories, database defaults, triggers, serializers, and deployment configuration.
 
-A useful endpoint specification links:
+A useful slice specification links:
 
-- Legacy route and implementation references.
+- Legacy route, trigger, interface, workflow, and implementation references.
 - Request sources and validation rules.
 - Response and error shapes.
 - Data reads, writes, and side effects.
@@ -54,7 +54,7 @@ No single test category provides enough confidence.
 | --- | --- |
 | Unit | Business rules, validation, mapping, and compatibility helpers |
 | Integration | Database behavior, mappings, transactions, filesystem, and external adapters |
-| Contract | Stable HTTP shape, status, casing, and serialization |
+| Contract | Stable interface shape, status, schema, casing, serialization, and consumer expectations |
 | Differential | Compare old and new implementations over the same sanitized corpus |
 | Operational | Health probes, configuration, deployment, rollback, and observability |
 
@@ -70,16 +70,16 @@ A binary match/mismatch report creates pressure to hide harmless framework diffe
 
 Approved deviations must be narrow, reviewable, and linked to a decision record. The unexplained mismatch count must be zero before cutover.
 
-## 6. Keep the Target Architecture Boring
+## 6. Keep the Target Architecture Stable and Profile-Defined
 
 Migration already carries high behavioral risk. Prefer established patterns and a small number of clear boundaries:
 
-- Thin HTTP adapters.
-- Application services for orchestration.
+- Thin interface adapters.
+- Application use cases for orchestration.
 - Domain types for stable business rules.
-- Repository abstractions for data access.
+- Profile-approved data-access boundaries.
 - Infrastructure adapters for databases, files, and external services.
-- Explicit transport contracts.
+- Explicit interface and transport contracts.
 - A dedicated compatibility boundary for temporary legacy behavior.
 
 Avoid introducing a new framework, message bus, datastore, or architectural style unless the migration genuinely requires it.
@@ -140,3 +140,34 @@ Suitable for a public playbook after review:
 - Lessons expressed without identifying details.
 
 When in doubt, keep the source private and publish only a freshly written abstraction of the lesson.
+
+## 11. Migration Slices Are Integrated Increments, Not Islands
+
+An endpoint, screen, job, consumer, or file flow is a useful delivery and rollback boundary. It is not permission to create a private architecture.
+
+Before adding code, search the target system for existing domain rules, contracts, adapters, services, and extension points. Reuse them when semantics, ownership, lifecycle, security, and operational requirements match. When similarity remains uncertain, keep a narrow local implementation and record the fit-gap instead of forcing a premature shared abstraction.
+
+Every slice must pass both local verification and solution-wide regression and architecture checks. Record temporary duplication and review it across migration waves.
+
+## 12. Evidence Must Become a Durable Control
+
+A defect report or retrospective note is not yet a factory lesson. Classify the root cause and change the earliest practical control that could prevent or detect recurrence:
+
+- Discovery gap -> extractor or inventory rule.
+- Specification gap -> template, schema, or required evidence.
+- Architecture gap -> target profile, golden solution, or architecture validator.
+- Implementation pattern gap -> generator, instruction, or approved example.
+- Verification gap -> contract, differential, integration, or operational test.
+- Deployment or recovery gap -> quality gate, alert, or runbook.
+
+Version the changed asset, validate it against the triggering case, and decide whether in-flight slices require rechecking. A lesson is complete only when a reusable control changes or an explicit decision records why the finding is not generalizable.
+
+## 13. Integrate and Optimize Periodically
+
+Parity-first delivery reduces immediate risk, but leaving all consolidation and optimization until the end creates another modernization project.
+
+- **Every slice**: integrate through existing target boundaries, run solution-wide checks, and record duplication, workarounds, and performance evidence.
+- **Every wave**: consolidate proven common behavior, remove eligible compatibility code, optimize measured bottlenecks, and automate repeated review findings.
+- **Every target-profile release**: review architecture, dependencies, platform versions, security, observability, deployment defaults, golden solutions, and validators.
+
+Do not optimize from intuition alone, and do not preserve demonstrably harmful behavior merely because it matches the legacy implementation. Use measured evidence, explicit ownership, and reversible changes.

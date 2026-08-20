@@ -1,0 +1,40 @@
+schema_version: 1
+
+required_metadata:
+  - migration_id
+  - legacy_behavior
+  - owner
+  - test_reference
+  - removal_criterion
+
+rules:
+  - id: COMP001
+    rule: Compatibility code must preserve a specific observed legacy behavior.
+    severity: error
+  - id: COMP002
+    rule: Compatibility code must not introduce new domain rules.
+    severity: error
+  - id: COMP003
+    rule: Domain must not reference compatibility types.
+    severity: error
+  - id: COMP004
+    rule: Every compatibility behavior must have a focused automated test.
+    severity: error
+  - id: COMP005
+    rule: Removal criteria must be observable and owned.
+    severity: error
+
+allowed_categories:
+  - request_binding
+  - response_shape
+  - serialization
+  - null_and_empty_semantics
+  - error_mapping
+  - status_code_mapping
+  - legacy_identifier_mapping
+
+prohibited_categories:
+  - new_business_rule
+  - persistence_implementation
+  - external_integration
+  - unrelated_shared_utility

@@ -1,44 +1,46 @@
 # Phase 4: Blazor Frontend Migration
 
+> **Target-profile adapter:** Blazor is the reference UI target, not a migration-kernel requirement. For another UI technology, keep page or capability inventory, contract and authorization parity, incremental routing, accessibility, state, performance, observability, rollback, and learning gates.
+
 ## Overview
 
 For PHP applications with server-rendered HTML (Blade, Twig, raw PHP templates), the frontend migration moves to Blazor. This can happen **after** or **in parallel with** the API migration.
 
 ## Blazor Model Selection
 
-| Model | Best For | Trade-offs |
-|-------|----------|------------|
-| **Blazor Server** | Internal apps, low-latency to server | Requires persistent SignalR connection |
-| **Blazor WebAssembly** | Public-facing apps, offline capability | Larger initial download, client resources |
-| **Blazor United (.NET 8+)** | Best of both — SSR + interactivity | Recommended default for new projects |
+For .NET 8 and later, use the **Blazor Web App** project model and select render modes per page or component:
+
+| Render mode | Best for | Trade-offs |
+| --- | --- | --- |
+| **Static SSR** | Read-oriented pages that do not need .NET interactivity | A request is required for new server-rendered output |
+| **Interactive Server** | Internal or highly interactive apps with reliable, low-latency connectivity | Requires a persistent SignalR circuit and server resources per active user |
+| **Interactive WebAssembly** | Client execution, offline-tolerant behavior, or reduced server circuit load | Larger initial download and browser resource use |
+| **Interactive Auto** | Server interactivity on first visit followed by WebAssembly after the bundle downloads | Both execution models must be designed, secured, tested, and operated |
 
 ### Recommendation
 
-Use **Blazor Web App (.NET 8+ "United" model)** with:
+Use **Blazor Web App** with:
 - Server-side rendering (SSR) for initial page loads and SEO
-- Interactive Server or WebAssembly for dynamic components
+- Interactive Server, WebAssembly, or Auto only where components need interactivity
 - Per-page/component render mode decisions
 
 ## Blazor Architecture Decision
 
 ```mermaid
 flowchart TD
-    Start[Choose Blazor Model] --> Q1{Internal or Public?}
+    Start[Choose render mode per page or component] --> Q1{Needs .NET interactivity?}
+    Q1 -->|No| SSR[Static SSR]
+    Q1 -->|Yes| Q2{Reliable low-latency connection?}
+    Q2 -->|Yes| Server[Interactive Server]
+    Q2 -->|No or variable| Q3{Must run in the browser?}
+    Q3 -->|Yes| WASM[Interactive WebAssembly]
+    Q3 -->|Progressive handoff| Auto[Interactive Auto]
 
-    Q1 -->|Internal app| Q2{Low latency to server?}
-    Q1 -->|Public-facing| Q3{SEO important?}
+    SSR --> App[Blazor Web App]
+    Server --> App
+    WASM --> App
+    Auto --> App
 
-    Q2 -->|Yes| Server[Blazor Server]
-    Q2 -->|Mixed| United[Blazor Web App .NET 8+]
-
-    Q3 -->|Yes| SSR[Blazor SSR + Interactive]
-    Q3 -->|No| WASM[Blazor WebAssembly]
-
-    SSR --> United
-    Server --> United
-
-    style United fill:#c8e6c9,stroke:#4caf50,stroke-width:2px
-    style Start fill:#e3f2fd
 ```
 
 ## Frontend Migration Flow
@@ -65,16 +67,6 @@ flowchart LR
     P2 -.->|Migrated| B2
     P3 -.->|In Progress| B3
 
-    style B1 fill:#c8e6c9
-    style B2 fill:#c8e6c9
-    style B3 fill:#fff9c4
-    style B4 fill:#f5f5f5
-    style B5 fill:#f5f5f5
-    style P1 fill:#ffcdd2
-    style P2 fill:#ffcdd2
-    style P3 fill:#fff9c4
-    style P4 fill:#e1f5fe
-    style P5 fill:#e1f5fe
 ```
 
 ## Migration Strategy
@@ -108,6 +100,8 @@ During coexistence, both PHP and Blazor must authenticate the same user:
 1. **Shared JWT tokens** — Both validate the same JWT
 2. **Shared session store** (Redis) — Both read the same session
 3. **SSO (OpenID Connect)** — Both redirect to the same identity provider (recommended for long-term)
+
+These options have different trust, logout, rotation, claims, and failure semantics. Select one through [Authentication and Authorization Coexistence](02a-authentication-and-authorization.md) before migrating authentication pages.
 
 ### 4.3 Component Architecture
 
@@ -143,7 +137,7 @@ PHP relies on server session state. In Blazor:
 
 ## Migration Order (Recommended)
 
-1. **Authentication pages** (login, logout, password reset) — establishes shared auth
+1. **Identity coexistence** — establish shared authentication and authorization independently of page ownership
 2. **Dashboard / landing page** — high visibility, usually simple
 3. **CRUD pages** — systematic, repetitive, good for building patterns
 4. **Complex workflows** — forms with multi-step logic, validation

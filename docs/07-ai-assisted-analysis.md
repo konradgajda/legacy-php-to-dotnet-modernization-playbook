@@ -1,5 +1,7 @@
 # Phase 7: AI-Assisted Analysis & Code Translation
 
+> **Reference examples:** The PHP-to-C# prompts and code illustrate one profile pair. AI governance is technology-agnostic: ground work in repository evidence, follow the selected target profile, preserve traceability, protect sensitive data, and require the same executable validation as human-written changes.
+
 ## Overview
 
 AI tools can significantly accelerate the migration process, but they are **accelerators, not replacements** for engineering judgment. Use them for analysis, translation scaffolding, and test generation.
@@ -28,18 +30,9 @@ flowchart TD
     J --> M[Validation Gates]
     M --> N[Production Cutover]
 
-    style A fill:#e3f2fd
-    style B fill:#e1bee7
-    style C fill:#e1bee7
-    style D fill:#c8e6c9
-    style F fill:#e1bee7
-    style H fill:#c8e6c9
-    style K fill:#e1bee7
-    style L fill:#c8e6c9
-    style N fill:#c8e6c9
 ```
 
-> 🟣 Purple = AI-assisted steps | 🟢 Green = Human-driven steps
+AI-assisted and human-driven steps are identified directly in their node labels so the diagram does not depend on color.
 
 ## Use Cases
 
@@ -76,27 +69,94 @@ public function getActiveUsers(Request $request): JsonResponse
 }
 ```
 
-**AI-Generated Output (C#) — requires review:**
+**Profile-Conforming Scaffold (C#) — still requires review:**
+
+`Contracts` owns the transport types:
+
+```csharp
+public sealed record UserResponse(int Id, string Name, string Email);
+
+public sealed record PagedResponse<T>(
+    IReadOnlyList<T> Data,
+    int Total,
+    int Page,
+    int PerPage);
+```
+
+`Api` owns HTTP concerns and invokes one application use case:
+
 ```csharp
 [HttpGet("active")]
-public async Task<ActionResult<PagedResponse<UserDto>>> GetActiveUsers(
+public async Task<ActionResult<PagedResponse<UserResponse>>> GetActiveUsers(
     [FromQuery] int page = 1,
-    [FromQuery] int perPage = 20)
+    [FromQuery] int perPage = 20,
+    CancellationToken cancellationToken = default)
 {
-    var query = _context.Users
-        .Where(u => u.IsActive)
-        .OrderByDescending(u => u.CreatedAt);
-
-    var total = await query.CountAsync();
-    var users = await query
-        .Skip((page - 1) * perPage)
-        .Take(perPage)
-        .Select(u => new UserDto(u.Id, u.Name, u.Email))
-        .ToListAsync();
-
-    return Ok(new PagedResponse<UserDto>(users, page, perPage, total));
+    var result = await _getActiveUsers.ExecuteAsync(page, perPage, cancellationToken);
+    return Ok(result);
 }
 ```
+
+`Application` owns input normalization and the persistence abstraction:
+
+```csharp
+public interface IGetActiveUsers
+{
+    Task<PagedResponse<UserResponse>> ExecuteAsync(
+        int page,
+        int perPage,
+        CancellationToken cancellationToken);
+}
+
+public interface IActiveUserReader
+{
+    Task<PagedResponse<UserResponse>> ReadAsync(
+        int page,
+        int perPage,
+        CancellationToken cancellationToken);
+}
+
+public sealed class GetActiveUsers(IActiveUserReader reader) : IGetActiveUsers
+{
+    public Task<PagedResponse<UserResponse>> ExecuteAsync(
+        int page,
+        int perPage,
+        CancellationToken cancellationToken)
+        => reader.ReadAsync(
+            Math.Max(page, 1),
+            Math.Clamp(perPage, 1, 100),
+            cancellationToken);
+}
+```
+
+`Infrastructure.Persistence` owns the EF Core query:
+
+```csharp
+public sealed class EfActiveUserReader(AppDbContext context) : IActiveUserReader
+{
+    public async Task<PagedResponse<UserResponse>> ReadAsync(
+        int page,
+        int perPage,
+        CancellationToken cancellationToken)
+    {
+        var query = context.Users
+            .AsNoTracking()
+            .Where(user => user.IsActive)
+            .OrderByDescending(user => user.CreatedAt);
+
+        var total = await query.CountAsync(cancellationToken);
+        var users = await query
+            .Skip((page - 1) * perPage)
+            .Take(perPage)
+            .Select(user => new UserResponse(user.Id, user.Name, user.Email))
+            .ToListAsync(cancellationToken);
+
+        return new PagedResponse<UserResponse>(users, total, page, perPage);
+    }
+}
+```
+
+The exact projects and patterns come from the versioned target profile, not from the endpoint prompt. See [Make Architecture an Executable Contract](09-migration-factory.md#make-architecture-an-executable-contract).
 
 ### 7.3 Test Generation
 
@@ -128,7 +188,7 @@ AI can generate test cases from endpoint documentation or PHP test files:
 - Skip understanding the PHP logic before translating
 - Use AI-generated code in production without **contract tests**
 - Assume AI handles **edge cases** correctly (it often doesn't)
-- Let AI make **architectural decisions** (those are human decisions)
+- Ask AI to invent **architectural decisions** that should come from the target profile
 
 ## Workflow Integration
 

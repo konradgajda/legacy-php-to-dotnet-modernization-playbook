@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\GoldenMigration.Api\GoldenMigration.Api.csproj" />
+    <ProjectReference Include="..\GoldenMigration.Application\GoldenMigration.Application.csproj" />
+    <ProjectReference Include="..\GoldenMigration.Compatibility\GoldenMigration.Compatibility.csproj" />
+    <ProjectReference Include="..\GoldenMigration.Infrastructure.Integrations\GoldenMigration.Infrastructure.Integrations.csproj" />
+    <ProjectReference Include="..\GoldenMigration.Infrastructure.Persistence\GoldenMigration.Infrastructure.Persistence.csproj" />
+  </ItemGroup>
+</Project>

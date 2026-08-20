@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\GoldenMigration.Api\GoldenMigration.Api.csproj" />
+    <ProjectReference Include="..\..\src\GoldenMigration.Application\GoldenMigration.Application.csproj" />
+    <ProjectReference Include="..\..\src\GoldenMigration.Compatibility\GoldenMigration.Compatibility.csproj" />
+    <ProjectReference Include="..\..\src\GoldenMigration.CompositionRoot\GoldenMigration.CompositionRoot.csproj" />
+    <ProjectReference Include="..\..\src\GoldenMigration.Contracts\GoldenMigration.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\GoldenMigration.Domain\GoldenMigration.Domain.csproj" />
+    <ProjectReference Include="..\..\src\GoldenMigration.Infrastructure.Integrations\GoldenMigration.Infrastructure.Integrations.csproj" />
+    <ProjectReference Include="..\..\src\GoldenMigration.Infrastructure.Persistence\GoldenMigration.Infrastructure.Persistence.csproj" />
+  </ItemGroup>
+</Project>
