@@ -3,7 +3,15 @@
 - Slice/evidence IDs: TODO_REQUIRED
 - Date: TODO_REQUIRED
 - Owner: TODO_REQUIRED
-- Status: observed / generalized / control-updated / validated
+- Status: observed / root-cause-confirmed / reviewed / generalized / control-updated / revalidated
+
+## Searchable Context
+
+- Symptom/signature and search tags: TODO_REQUIRED
+- Capability and failure stage: TODO_REQUIRED
+- Source/target runtime, provider, and relevant dependency versions: TODO_REQUIRED
+- Preconditions and data-shape characteristics: TODO_REQUIRED
+- Prior lesson IDs considered as hypotheses: TODO_REQUIRED or `None`
 
 ## Observation
 
@@ -15,6 +23,9 @@
 ## Root Cause
 
 - Why it happened: TODO_REQUIRED
+- Confidence: confirmed / probable / unresolved
+- Evidence that distinguishes the cause from correlation: TODO_REQUIRED
+- Competing causes eliminated and how: TODO_REQUIRED or `None`
 - Why existing controls did not prevent or detect it earlier: TODO_REQUIRED
 
 ## Corrections
@@ -22,6 +33,8 @@
 - Current-slice correction: TODO_REQUIRED
 - Reproducing regression test/evidence: TODO_REQUIRED
 - General prevention or earlier-detection rule: TODO_REQUIRED
+- Probe a future agent should run early: TODO_REQUIRED
+- Applies when / does not apply when: TODO_REQUIRED
 - Factory asset changed: profile / template / validator / generator / harness / runbook / explicit decision
 - Factory asset path/version: TODO_REQUIRED
 - Validation proving the changed control works: TODO_REQUIRED
@@ -29,5 +42,5 @@
 - Publication disposition: private evidence / generalized control / not publishable
 - Organization-neutral rewrite and provenance reviewer: TODO_REQUIRED
 
-A retrospective observation is not complete until a reusable control changes or an explicit
-decision explains why the lesson is intentionally local.
+A retrospective observation is not reusable until it is reviewed. It is not complete until a
+reusable control changes or an explicit decision explains why the lesson is intentionally local.

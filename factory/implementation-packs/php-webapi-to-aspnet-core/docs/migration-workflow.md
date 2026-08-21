@@ -4,11 +4,24 @@
 
 Starting with EF Core can be efficient for schema discovery, but starting with EF as the design
 source creates schema-shaped APIs and leaks persistence concerns. Use this sequence instead.
+The [local database-first and integration workflow](local-database-and-integration-workflow.md)
+expands this sequence for backup restores, Docker/WSL execution, incremental LINQPad tests, and
+temporary file-transfer adapters.
 
 ### 1. Select One Slice
 
 Choose one endpoint or tightly coupled endpoint group. Record routes, consumers, data stores,
-side effects, risk, ownership, source revision, and selected profile versions.
+side effects, risk, ownership, source revision, and the exact selected profile IDs and versions.
+
+Search reviewed lessons in the authorized migration repository using the observed stack, dependency,
+symptom, and capability. Record applicable lesson IDs as hypotheses and the probes that will confirm
+or reject them; do not assume a previous root cause applies without current evidence.
+
+For the first pilot, choose a small representative walking skeleton rather than merely the easiest
+GET. It should exercise the important risks that the profile claims to handle: authentication,
+validation, database access, expected failure outcomes, compatibility, observability, and at least
+one write or transaction when the workload contains writes. After that pilot, sequence slices by
+risk, business value, dependency, and learning value.
 
 Validate `migration-input.json`, start only its declared local Docker dependencies, and create
 the slice workspace. Owner-supplied input identifies safe fixtures; it does not replace runtime
@@ -22,6 +35,10 @@ Trace the route and middleware through controllers, services, queries, database 
 integrations, side effects, error paths, deployment assumptions, identity boundaries, and
 existing operational signals. Record this in `legacy-analysis.md`. Source reading forms
 hypotheses; runtime probes establish observable behavior.
+
+When source or documentation is unavailable, use black-box characterization and state the resulting
+confidence boundary. Sampling every accessible database row does not replace testing distinct input,
+identity, data-state, and dependency-failure partitions.
 
 Document behavior that is absent, gateway-owned, unsafe, ambiguous, or intentionally planned for
 a later stage. Do not translate an accidental legacy structure directly into target projects.
@@ -92,6 +109,16 @@ collation, defaults, triggers, zero dates, precision, and transaction assumption
 Treat generated EF entities as database adapters, not domain or contract models. Commit generated
 output separately from hand-written behavior when repository policy permits.
 
+A repository or persistence adapter is expected when the use case requires database access, but its
+application-owned port is derived from the real read/write requirement. Reads expose narrow projected
+models with filtering, ordering, paging, and cardinality made explicit. Writes expose intent-specific
+operations, transaction expectations, and not-found/concurrency outcomes. The generated EF model may
+implement those operations; it does not define their public shape.
+
+Run the generated target in its declared local container environment. Unit tests may mock integration
+ports, but each material adapter also needs realistic integration evidence, such as a disposable SFTP
+service for a temporary SFTP adapter.
+
 ### 8. Define Contracts And Controller Skeleton
 
 Create request, response, and error DTOs from the characterized contract. Add serialization
@@ -107,9 +134,15 @@ outcome and cancellation/validation path.
 
 ### 10. Implement Adapters
 
-Implement purpose-specific EF repositories and external adapters. Project only required columns,
+Implement purpose-specific EF persistence ports/adapters and external adapters. Project only required columns,
 parameterize queries, propagate cancellation, make transaction boundaries explicit, and return
 write outcomes that detect concurrency or disappearance.
+
+For a replaceable file dependency, define the application-required read/store semantics in an
+Application port and keep local-directory, SFTP, or object-storage implementations in
+Infrastructure.Integrations. CompositionRoot injects one approved implementation. Run the same
+provider-neutral conformance suite against each adapter and record any semantic fit-gap rather than
+hiding provider differences behind a generic filesystem interface.
 
 For writes, restore the same `T0` snapshot before calling each implementation. Compare the legacy
 result state with the target result state, then restore `T0` in `finally`. Sequentially mutating a
@@ -136,13 +169,19 @@ security, compatibility, or threshold deviations in ADRs immediately. Run archit
 coverage, Sonar new-code analysis, dependency/secret scans, and measured latency/allocation gates
 before the endpoint checkpoint is pushed.
 
-Persist the resulting reports under the slice, update `quality-results.json` and
-`evidence/manifest.json`, then run `validate_slice.py <slice-directory> --phase complete`. The
+Persist the resulting reports under the slice and execute each promotion check through
+`record_evidence.py` so its command, exit code, versions, output, and artifact hashes are recorded.
+Update `quality-results.json`, `factory-metrics.json`, and `evidence/manifest.json`, then run
+`validate_slice.py <slice-directory> --phase complete`. The
 gate fails on unresolved required fields, missing evidence files, unapproved mismatches,
 unrestored write fixtures, failed build/tests/architecture, coverage or Sonar failures,
 high/critical vulnerabilities, detected secrets, and latency/allocation budget regressions.
 
 Add a reproducing test before fixing each mismatch. Do not normalize a legacy quirk silently.
+After any refactoring, rerun the accepted LINQPad suites for all current and previously migrated
+endpoints in the change's impact set. A shared transport, authorization, serialization, compatibility,
+persistence, or integration change requires a correspondingly broader regression run. Keep the
+accepted legacy baseline immutable unless a deliberate contract change is separately approved.
 
 ### 13. Release And Learn
 
@@ -152,6 +191,11 @@ record the owning team, service-management request, required acceptance evidence
 Do not substitute speculative organization-specific deployment files for that governed handoff.
 After release, turn recurring defects or review comments into a changed profile, template,
 validator, generator, or test. A retrospective note alone is not a factory improvement.
+
+Before closing the slice, save each confirmed or rejected root-cause hypothesis in `lessons.md`,
+including its searchable symptom/context signature, evidence, applicability limits, regression test,
+and earlier-detection rule. Future agents consult only reviewed lessons and validate them against the
+new migration. Update a lesson when later evidence narrows, strengthens, or contradicts it.
 
 Keep triggering evidence in its authorized private repository. Publish only a newly written,
 organization-neutral lesson and reusable control. Record the lesson's publication disposition and
@@ -165,11 +209,14 @@ run `python3 scripts/validate_publication.py .` with the private denylist before
 - Every staged capability has an owner, safeguards, target stage, review date, and acceptance criteria.
 - Every legacy quirk has a preserve/change/unresolved decision.
 - Architecture dependencies conform to the target profile.
-- Controllers, DTOs, use cases, repositories, and mappings respect ownership boundaries.
+- Controllers, DTOs, use cases, capability-specific ports/adapters, and mappings respect ownership boundaries.
 - Required tests pass against sanitized fixtures and the target environment.
+- Refactoring leaves every affected retained LINQPad endpoint regression green.
 - The slice completion validator passes against persisted evidence and measured quality results.
 - Logs, health checks, metrics/traces, rollback, and recovery are addressed.
 - Controlled warning/error scenarios prove proactive diagnostic signals and correlation work.
+- Confirmed issues and reusable root-cause knowledge are recorded in a reviewed lesson with a
+  regression control and publication disposition.
 - Compatibility items have owners and removal criteria.
 - No credentials, personal data, or production payloads are committed.
 - Publication validation and human provenance/licensing review pass for public artifacts.

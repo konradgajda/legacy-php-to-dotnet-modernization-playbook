@@ -1,6 +1,6 @@
 ---
 name: php-dotnet-migration
-description: "Run an incremental, nearly unattended PHP Web API to ASP.NET Core migration. Use when given legacy/target repository paths, local Docker databases, LINQPad parity harnesses, sanitized fixture input, endpoint migration, behavioral comparison, or database side-effect verification."
+description: "Run an incremental, agent-executed PHP Web API to ASP.NET Core migration with human-governed decision gates. Use when given legacy/target repository paths, local Docker databases, LINQPad parity harnesses, sanitized fixture input, endpoint migration, behavioral comparison, or database side-effect verification."
 argument-hint: "Path to migration-input.json, optionally followed by endpoint or slice ID"
 user-invocable: true
 disable-model-invocation: false
@@ -21,8 +21,11 @@ legacy evidence, compare alternatives, and obtain design approval before target 
 
 ## Endpoint Loop
 
-1. Select the requested endpoint. If none is given, inventory routes and select the lowest-risk
-   endpoint not present in `migration/slices/index.json`.
+1. Select the requested endpoint. If none is given, inventory routes. For the first pilot choose a
+   small representative walking skeleton that exercises the important risks (auth, validation,
+   persistence, failure outcomes, compatibility, observability, and a write when applicable).
+   Later slices are sequenced by risk, business value, dependency, and learning value. Search reviewed
+   lessons in the authorized migration repository and treat matches as hypotheses requiring evidence.
 2. Create a slice with `migration_factory.py new-slice`.
 3. Run `validate_slice.py <slice-directory> --phase scaffold` and keep `legacy-analysis.md`,
    `endpoint.md`, `lld.md`, `adr.md`, `implementation-plan.md`, `observability-plan.md`,
@@ -44,20 +47,26 @@ legacy evidence, compare alternatives, and obtain design approval before target 
 13. Implement the planned target increments and run focused checks after each increment.
 14. Run unit, architecture, contract, integration, LINQPad differential, diagnostic-event, and
    database-state checks.
-15. Classify differences as match, approved delta with decision ID, or mismatch. Never classify a
+15. After refactoring, rerun the accepted LINQPad suites for every current and previously migrated
+    endpoint in the change's impact set; run all migrated endpoints when shared behavior can be affected.
+16. Classify differences as match, approved delta with decision ID, or mismatch. Never classify a
     mismatch as framework noise without a case-specific approved decision.
-16. Add a reproducing test, repair each mismatch, and repeat until no unapproved mismatch remains.
-17. Persist all reports referenced by the evidence manifest and run
+17. Add a reproducing test, repair each mismatch, and repeat until no unapproved mismatch remains.
+18. Run promotion checks through `record_evidence.py`, persist all reports and factory metrics
+    referenced by the evidence manifest, and run
     `validate_slice.py <slice-directory> --phase complete`.
-18. Update slice status. Move to the next endpoint only after completion validation passes.
-19. Keep source evidence private, generalize reusable lessons without organization identifiers, and
-   run `validate_publication.py` with the private denylist before publishing factory changes.
+19. Update slice status. Move to the next endpoint only after completion validation passes.
+20. Complete `lessons.md` with confirmed root causes, rejected hypotheses, reproducing evidence,
+    applicability, and the changed reusable control. Keep source evidence private, generalize reusable
+    lessons without organization identifiers, and run `validate_publication.py` with the private
+    denylist before publishing factory changes.
 
 ## Implementation Controls
 
 - Controller: bind, authorize, map, invoke one use case, translate the result.
 - Application: transport-neutral input/result models and ports; no Contracts, ASP.NET Core, or EF.
-- Persistence: explicit projections and write outcomes; no silent no-op writes.
+- Persistence: use-case-specific query/store ports, explicit projections, and write outcomes; no
+  generic repository requirement and no silent no-op writes.
 - Mapping: pure `ToDto`/`ToCommand` extensions at the boundary that knows both types.
 - Time: injected `TimeProvider` or application clock port.
 - Writes: atomic predicates or affected-row/concurrency outcomes; no check-then-success race.

@@ -23,6 +23,10 @@ When a user supplies legacy/target repositories or requests an endpoint migratio
 as an executable specification and retained regression suite. Use local Docker databases, HTTP
 and database-state comparison, persisted evidence, and mandatory write-fixture restoration.
 
+Keep `CompositionRoot` as the only project that wires persistence and integration implementations.
+`Api` contains transport code and must not reference infrastructure projects. Record promotion
+checks through `record_evidence.py`; editable Boolean fields are summaries, not sufficient proof.
+
 Produce production-grade code as a senior .NET engineer. Apply `/AGENTS.md` anti-pattern rules,
 document LLD/ADRs while implementing, convert lessons into factory controls, measure latency and
 allocations, and enforce coverage, Sonar new-code, vulnerability, secret, and architecture gates.

@@ -3,7 +3,8 @@ schema_version: 1
 profile:
   id: aspnet-core-ef-v1
   type: target
-  version: 1.0.0
+  version: 1.1.0
+  kernel_compatibility: 1.x
   status: reference
 
 selection:
@@ -17,7 +18,8 @@ selection:
     - A rejected profile must not influence the target implementation.
 
 runtime:
-  dotnet: 10.0
+  target_framework: net10.0
+  sdk: 10.0.x
   nullable_reference_types: true
   implicit_usings: true
   warnings_as_errors_in_ci: true
@@ -26,32 +28,44 @@ runtime:
 projects:
   Api:
     selection: when_http_transport_is_required
-    owns: [http, authorization, transport mapping, middleware, openapi, composition root]
-    may_reference: [Application, Contracts, Compatibility, Infrastructure.Persistence, Infrastructure.Integrations]
+    owns: [http, authorization, transport mapping, middleware, openapi]
+    may_reference: [Application, Contracts, Compatibility]
+    forbidden_packages: [Microsoft.EntityFrameworkCore]
+  CompositionRoot:
+    selection: when_http_transport_is_required
+    owns: [process startup, dependency injection registration, implementation wiring, configuration assembly]
+    may_reference: [Api, Application, Contracts, Compatibility, Infrastructure.Persistence, Infrastructure.Integrations]
+    forbidden_packages: []
   Contracts:
     selection: when_a_public_transport_contract_is_required
     owns: [public requests, public responses, error envelopes, serialization metadata]
     may_reference: []
+    forbidden_packages: [Microsoft.AspNetCore, Microsoft.EntityFrameworkCore]
   Application:
     selection: when_use_case_orchestration_is_required
-    owns: [use cases, orchestration, validation, result models, persistence ports, integration ports]
+    owns: [use cases, orchestration, validation, result models, capability-specific persistence ports, integration ports]
     may_reference: [Domain]
+    forbidden_packages: [Microsoft.AspNetCore, Microsoft.EntityFrameworkCore]
   Domain:
     selection: only_when_transport_independent_invariants_are_observed
     owns: [entities, value objects, invariants, domain services, domain events]
     may_reference: []
+    forbidden_packages: [Microsoft.AspNetCore, Microsoft.EntityFrameworkCore]
   Infrastructure.Persistence:
     selection: when_database_access_is_required
-    owns: [dbcontexts, ef entities, entity configuration, migrations, repositories, transactions]
+    owns: [dbcontexts, ef entities, entity configuration, migrations, persistence adapters, transactions]
     may_reference: [Application, Domain]
+    forbidden_packages: []
   Infrastructure.Integrations:
     selection: when_external_adapters_are_required
     owns: [external http, queues, email, files, object storage]
     may_reference: [Application, Domain]
+    forbidden_packages: []
   Compatibility:
     selection: only_when_approved_legacy_behavior_requires_isolation
     owns: [temporary legacy adapters and wire quirks]
     may_reference: [Application, Contracts]
+    forbidden_packages: [Microsoft.EntityFrameworkCore]
 
 architecture_rules:
   - id: ARCH000
@@ -65,7 +79,7 @@ architecture_rules:
   - id: ARCH004
     rule: SaveChanges and transaction ownership remain in Infrastructure.Persistence.
   - id: ARCH005
-    rule: Repository and integration interfaces are ports owned by Application.
+    rule: Capability-specific persistence and integration interfaces are ports owned by Application; entity-wide generic repositories are not required.
   - id: ARCH006
     rule: Compatibility behavior requires an identifier, owner, test, and removal criterion.
   - id: ARCH007
@@ -84,6 +98,36 @@ architecture_rules:
     rule: Intentional deferred capabilities require an approved owner, target stage, review date, safeguards, monitoring, and acceptance criteria.
   - id: ARCH014
     rule: Diagnostic verbosity is configurable, narrow, audited, time-bound, redacted, and automatically restored to its production level.
+  - id: ARCH015
+    rule: Project and package dependencies are declared by this profile.
+
+assets:
+  generator: ../scripts/new-migration-solution.sh
+  architecture_validator: ../scripts/validate_architecture.py
+  evidence_recorder: ../scripts/record_evidence.py
+  agent_instructions: ../target-controls/AGENTS.md
+
+validation:
+  rule_coverage:
+    ARCH000: design_gate
+    ARCH001: controller_dependencies
+    ARCH002: transport_type_review
+    ARCH003: forbidden_frameworks
+    ARCH004: save_changes_location
+    ARCH005: application_port_review
+    ARCH006: compatibility_evidence
+    ARCH007: async_cancellation_review
+    ARCH008: pure_mapping_review
+    ARCH009: transport_neutral_application
+    ARCH010: write_outcome_review
+    ARCH011: system_time_scan
+    ARCH012: post_write_reread_review
+    ARCH013: deferred_capability_gate
+    ARCH014: observability_gate
+    ARCH015: project_dependency_graph
+
+scaffolding:
+  required_components: [Api, CompositionRoot, Contracts, Application]
 
 required_test_suites:
   - unit

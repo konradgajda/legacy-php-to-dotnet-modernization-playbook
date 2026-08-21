@@ -40,6 +40,7 @@ Deferral is a planned state, not an undocumented absence.
 ## Verification And Release
 
 - Unit, architecture, contract, integration, and parity commands: TODO_REQUIRED
+- Refactoring impact set and retained LINQPad endpoint suites: TODO_REQUIRED
 - Security and dependency checks: TODO_REQUIRED
 - Performance and allocation checks: TODO_REQUIRED
 - Diagnostic event and alert verification: TODO_REQUIRED

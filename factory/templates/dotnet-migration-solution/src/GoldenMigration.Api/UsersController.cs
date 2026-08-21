@@ -1,4 +1,5 @@
 using GoldenMigration.Application;
+using GoldenMigration.Compatibility;
 using GoldenMigration.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,10 +15,15 @@ public sealed class UsersController(IGetActiveUsers getActiveUsers) : Controller
         [FromQuery(Name = "per_page")] int perPage = 20,
         CancellationToken cancellationToken = default)
     {
+        var normalized = LegacyPaging.Normalize(page, perPage);
         var response = await getActiveUsers.ExecuteAsync(
-            page,
-            perPage,
+            normalized.Page,
+            normalized.PerPage,
             cancellationToken);
-        return Ok(response);
+        return Ok(new PagedResponse<UserResponse>(
+            response.Items.Select(user => new UserResponse(user.Id, user.Name, user.Email)).ToList(),
+            response.Total,
+            response.Page,
+            response.PerPage));
     }
 }

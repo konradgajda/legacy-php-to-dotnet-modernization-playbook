@@ -187,4 +187,4 @@ For another technology combination:
 2. Replace source-specific extractors and behavior probes.
 3. Define and version a target architecture profile and golden solution.
 4. Implement equivalent architecture, contract, security, and operational validators.
-5. Pilot the profiles on a low-risk slice and feed evidence back into factory assets.
+5. Pilot the profiles on a small representative walking skeleton and feed evidence back into factory assets.

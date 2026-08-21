@@ -12,11 +12,16 @@ LINQPad harnesses are executable specifications and retained regression assets:
 3. Capture and accept the legacy baseline.
 4. Implement the smallest target behavior.
 5. Run focused unit/contract/integration tests and the relevant LINQPad cases during development.
-6. Refactor only from green tests, then rerun parity and database-state verification.
+6. Refactor only from green tests, then rerun parity and database-state verification for the current
+   endpoint and all previously accepted endpoint suites in the refactoring impact set.
 7. Add every discovered mismatch as a permanent regression case before fixing it.
+8. When sanitized full-dataset access is authorized, repeat record-level passes to identify stable
+   data-dependent latency outliers and connect each candidate to target diagnostics.
 
 The harness is not a substitute for target tests. LINQPad verifies externally observable behavior;
 unit, architecture, contract, integration, security, and performance tests protect target design.
+Changes to shared middleware, authorization, serialization, compatibility, persistence, or integration
+code require a broader retained LINQPad run than a change isolated to one use case.
 
 ## Design And Staged Capability Gate
 
@@ -84,6 +89,13 @@ allocated bytes, Gen0/Gen1/Gen2 collections where relevant, payload size, and ex
 Use BenchmarkDotNet for stable in-process hot paths and repeatable endpoint/load tooling for HTTP
 flows. Benchmark Release builds without a debugger and record environment details.
 
+For record-level differential probes, run warm-up plus multiple measured passes under equivalent
+resource limits and dependency conditions. Declare cache state and concurrency, vary record order,
+and compare distributions rather than single timings. A repeatedly slow record is a diagnostic
+candidate. Correlate it with structured logs, traces, query timings/plans, result cardinality,
+serialization cost, external calls, locks, retries, and payload size before choosing an optimization.
+Keep full-dataset evidence private and sanitized; publish only aggregate, organization-neutral lessons.
+
 Reject common migration inefficiencies unless evidence justifies them:
 
 - Loading full EF entities for read-only projections.
@@ -115,6 +127,7 @@ Before pushing an endpoint implementation:
 1. Run strict restore/build, tests, architecture validation, and coverage.
 2. Run dependency vulnerability and secret scanning.
 3. Run the complete endpoint LINQPad regression and database-state comparison.
+   For refactoring, include every previously migrated endpoint in the recorded impact set.
 4. Run performance/allocation checks against the recorded budget.
 5. Push the cohesive endpoint slice.
 6. Review Sonar new-code results; resolve findings or record an approved, time-bounded exception.

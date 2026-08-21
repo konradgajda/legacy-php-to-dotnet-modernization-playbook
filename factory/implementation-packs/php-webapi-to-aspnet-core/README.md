@@ -5,6 +5,11 @@ to bounded PHP HTTP API capabilities implemented in ASP.NET Core, with optional 
 It contains the executable slice workflow, planning artifacts, validation gates, parity harnesses,
 and target scaffolding needed to move from characterized legacy behavior to reviewed implementation.
 
+The operating model is **agent-executed migration with human-governed decision gates**. After the
+owner approves the contract, safety boundaries, and architecture, an agent can execute repeatable
+work without repeated prompting. It must still stop at deliberate contract changes, destructive
+operations, unresolved fit-gaps, and acceptance decisions.
+
 The pack is intentionally narrower than the playbook. Its HTTP, PHP, ASP.NET Core, EF Core, Docker,
 and LINQPad choices are replaceable implementation details, not universal modernization rules.
 Future event-driven or UI migration packs should reuse the kernel and define their own workload
@@ -17,6 +22,7 @@ Run these commands from this implementation-pack directory:
 ```bash
 INPUT=/absolute/path/to/authorized-workspace/migration-input.json
 TARGET=/absolute/path/to/target-repository
+python3 -m pip install --requirement requirements.txt
 cp templates/migration-input.example.json "$INPUT"
 python3 scripts/migration_factory.py validate "$INPUT"
 python3 scripts/migration_factory.py bootstrap "$INPUT"
@@ -43,6 +49,37 @@ The bundled `aspnet-core-ef-v1` profile is the stricter Web API and EF specializ
 pack. It does not silently replace the playbook's more general `aspnet-migration-v1` starter profile.
 The slice records which profile it selected and any approved deviations.
 
+## Capabilities And Current Implementations
+
+Keep required capabilities stable while allowing pack tools to be replaced deliberately.
+
+| Required capability | Current pack implementation |
+| --- | --- |
+| Differential HTTP and side-effect execution | LINQPad harnesses |
+| Local dependency environment | Docker Compose definitions supplied by the owner |
+| Target scaffolding | Bash, Python, and the .NET CLI |
+| Static quality analysis | Sonar-compatible persisted results |
+| Architecture enforcement | Profile-driven Python validator plus target tests |
+| Agent operating instructions | Repository `AGENTS.md`, skill, and Copilot files |
+| Command-derived promotion evidence | `record_evidence.py` receipts with output and artifact hashes |
+
+These tools are choices of this implementation pack, not universal rules of the modernization kernel.
+
+## Versioned Adoption
+
+The pack identity and version are declared in `pack.json`. Bootstrap records the selected version
+under `.migration-factory/pack.json` in the target and refuses to combine controls from different
+versions. Preview an update before applying it:
+
+```bash
+python3 scripts/migration_factory.py upgrade "$INPUT"
+python3 scripts/migration_factory.py upgrade "$INPUT" --apply
+```
+
+The first command emits a reviewable diff. `--apply` replaces only managed factory controls; target
+implementation and migration evidence remain untouched. Re-run design and regression gates after a
+profile or control upgrade, and record adoption or an approved deferral for in-flight slices.
+
 ## Assets
 
 | Asset | Purpose |
@@ -50,7 +87,8 @@ The slice records which profile it selected and any approved deviations.
 | `profiles/` | Bundled PHP source and ASP.NET Core Web API target profiles |
 | `docs/architecture.md` | Evidence-led target architecture and ownership rules |
 | `docs/migration-workflow.md` | End-to-end capability-slice implementation sequence |
-| `docs/unattended-operation.md` | Owner inputs and autonomous operating boundaries |
+| `docs/local-database-and-integration-workflow.md` | Local database-first, behavioral-test, container, and transitional-integration field workflow |
+| `docs/unattended-operation.md` | Owner inputs and agent-executed operating boundaries |
 | `docs/quality-and-security.md` | Code, parity, security, observability, and performance gates |
 | `docs/implementation-lessons.md` | Reusable controls derived from implementation evidence |
 | `docs/implementation-assessment.md` | Current strengths, gaps, ownership, and priorities |
@@ -58,6 +96,7 @@ The slice records which profile it selected and any approved deviations.
 | `scripts/migration_factory.py` | Input validation, bootstrap, slice creation, and approved scaffolding |
 | `scripts/validate_slice.py` | Scaffold, design, and completion evidence gates |
 | `scripts/validate_architecture.py` | ASP.NET Core dependency and anti-pattern checks |
+| `scripts/record_evidence.py` | Executes checks and records versioned, hash-verified receipts |
 | `target-controls/` | Instructions, agent, skill, and parity assets copied into generated targets |
 
 ## Delivery Ownership

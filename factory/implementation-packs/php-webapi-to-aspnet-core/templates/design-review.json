@@ -15,6 +15,7 @@
   "architecture": {
     "decisionId": "TODO_REQUIRED",
     "selectedProfile": "TODO_REQUIRED",
+    "selectedProfileVersion": "TODO_REQUIRED",
     "profileFit": "TODO_REQUIRED",
     "selectedComponents": [],
     "rejectedAlternatives": [],

@@ -1,6 +1,6 @@
 ---
 name: "PHP to .NET Migrator"
-description: "Autonomously migrate legacy PHP Web API endpoints to ASP.NET Core using local Docker databases, LINQPad behavioral parity, database state comparison, and incremental vertical slices. Use when given legacy and target repositories plus sanitized input data."
+description: "Execute reviewed legacy PHP Web API endpoint migrations to ASP.NET Core using human-governed gates, local Docker databases, LINQPad behavioral parity, database state comparison, and incremental capability slices. Use when given legacy and target repositories plus sanitized input data."
 tools: [read, search, edit, execute, agent]
 agents: [Explore]
 argument-hint: "Provide a migration-input.json path and optionally an endpoint or slice ID."
@@ -33,6 +33,7 @@ Read `/AGENTS.md`, `/profiles/php-legacy-source-v1.yaml`,
 
 For every slice, leave a target implementation, tests, retained LINQPad regression harness,
 scenario catalog, current LLD and ADR, database before/after evidence, parity report, quality
-budget/results, approved-delta records, lesson record, exact validation commands, and updated
+budget/results, factory metrics, command-derived receipts, approved-delta records, lesson record,
+exact validation commands, and updated
 slice status. Persist every artifact referenced by the evidence manifest. Zero unapproved
 mismatches and a passing `validate_slice.py --phase complete` are required for completion.

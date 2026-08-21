@@ -88,7 +88,7 @@ Do not silently upgrade in-flight slices. Assess changed rules, regenerate deter
 2. Build and validate the source profile against representative legacy applications.
 3. Build a target profile with a golden implementation and executable validators.
 4. Map source evidence into technology-neutral slice specifications.
-5. Pilot the pair on a low-risk capability.
+5. Pilot the pair on a small representative walking skeleton that exercises the important profile risks.
 6. Convert pilot findings into versioned profile or kernel controls.
 
 The current reference target profile is [ASP.NET Migration v1](profiles/aspnet-migration-v1/target-profile.yaml). PHP discovery examples currently live in the assessment, API, layer-by-layer, and AI-assisted chapters and can be extracted into a machine-readable source profile as the factory evolves.

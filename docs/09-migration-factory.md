@@ -353,4 +353,4 @@ The next factory backlog is:
 5. Add deterministic publication-safety and secret-scanning jobs to CI.
 6. Build a generator that instantiates and renames the golden solution without changing its dependency graph.
 7. Extend architecture validation from the golden solution to generated target solutions.
-8. Pilot the factory on one low-risk application and measure rework before scaling.
+8. Pilot the factory on one small representative application slice and measure rework before scaling.

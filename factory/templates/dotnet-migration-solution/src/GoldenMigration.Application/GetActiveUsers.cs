@@ -1,15 +1,22 @@
-using GoldenMigration.Contracts;
 using GoldenMigration.Domain;
 
 namespace GoldenMigration.Application;
 
 public interface IGetActiveUsers
 {
-    Task<PagedResponse<UserResponse>> ExecuteAsync(
+    Task<PagedActiveUsers> ExecuteAsync(
         int page,
         int perPage,
         CancellationToken cancellationToken);
 }
+
+public sealed record ActiveUserResult(int Id, string Name, string Email);
+
+public sealed record PagedActiveUsers(
+    IReadOnlyList<ActiveUserResult> Items,
+    int Total,
+    int Page,
+    int PerPage);
 
 public interface IActiveUserReader
 {
@@ -21,25 +28,23 @@ public interface IActiveUserReader
 
 public sealed class GetActiveUsers(IActiveUserReader reader) : IGetActiveUsers
 {
-    public async Task<PagedResponse<UserResponse>> ExecuteAsync(
+    public async Task<PagedActiveUsers> ExecuteAsync(
         int page,
         int perPage,
         CancellationToken cancellationToken)
     {
-        int normalizedPage = Math.Max(page, 1);
-        int normalizedPerPage = Math.Clamp(perPage, 1, 100);
         var result = await reader.ReadAsync(
-            normalizedPage,
-            normalizedPerPage,
+            page,
+            perPage,
             cancellationToken);
         var users = result.Items
-            .Select(user => new UserResponse(user.Id, user.Name, user.Email))
+            .Select(user => new ActiveUserResult(user.Id, user.Name, user.Email))
             .ToList();
 
-        return new PagedResponse<UserResponse>(
+        return new PagedActiveUsers(
             users,
             result.Total,
-            normalizedPage,
-            normalizedPerPage);
+            page,
+            perPage);
     }
 }

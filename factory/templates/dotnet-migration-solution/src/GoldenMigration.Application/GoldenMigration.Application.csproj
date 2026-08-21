@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="..\GoldenMigration.Contracts\GoldenMigration.Contracts.csproj" />
     <ProjectReference Include="..\GoldenMigration.Domain\GoldenMigration.Domain.csproj" />
   </ItemGroup>
 </Project>

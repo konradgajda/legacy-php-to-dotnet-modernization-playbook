@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import difflib
+import hashlib
 import json
 import re
 import shutil
@@ -12,10 +14,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+import yaml
+
 
 FACTORY_ROOT = Path(__file__).resolve().parent.parent
 PLAYBOOK_ROOT = FACTORY_ROOT.parents[2]
 TARGET_CONTROLS_ROOT = FACTORY_ROOT / "target-controls"
+PACK_MANIFEST_PATH = FACTORY_ROOT / "pack.json"
+TARGET_PACK_RECORD = Path(".migration-factory/pack.json")
 SECRET_KEY_PATTERN = re.compile(r"password|passwd|secret|token|credential|api[-_]?key", re.IGNORECASE)
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
@@ -91,7 +97,7 @@ def validate_input(data: dict[str, Any], check_paths: bool = True) -> None:
     legacy_repository = Path(require_string(data, "legacyRepository")).expanduser()
     target_repository = Path(require_string(data, "targetRepository")).expanduser()
     if not legacy_repository.is_absolute() or not target_repository.is_absolute():
-        raise InputError("Repository paths must be absolute for unattended execution.")
+        raise InputError("Repository paths must be absolute for agent-executed operation.")
     if legacy_repository.resolve() == target_repository.resolve():
         raise InputError("Legacy and target repositories must be different directories.")
     if check_paths and not legacy_repository.is_dir():
@@ -154,11 +160,30 @@ def validate_input(data: dict[str, Any], check_paths: bool = True) -> None:
             raise InputError(f"Input data location does not exist: {location}")
 
 
-def copy_factory_controls(target: Path) -> None:
+def load_pack_manifest() -> dict[str, Any]:
+    manifest = load_json(PACK_MANIFEST_PATH)
+    for field in ("id", "version", "kernelCompatibility"):
+        require_string(manifest, field)
+    return manifest
+
+
+def load_target_profile(profile_id: str) -> dict[str, Any]:
+    path = FACTORY_ROOT / "profiles" / f"{profile_id}.yaml"
+    try:
+        value = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, yaml.YAMLError) as error:
+        raise InputError(f"Cannot load selected target profile {profile_id}: {error}") from error
+    if not isinstance(value, dict):
+        raise InputError(f"Selected target profile must be a mapping: {profile_id}")
+    return value
+
+
+def managed_factory_files(target: Path) -> dict[Path, Path]:
     files = {
         TARGET_CONTROLS_ROOT / "AGENTS.md": target / "AGENTS.md",
         TARGET_CONTROLS_ROOT / ".github/copilot-instructions.md": target / ".github/copilot-instructions.md",
         PLAYBOOK_ROOT / "scripts/validate_publication.py": target / "scripts/validate_publication.py",
+        FACTORY_ROOT / "requirements.txt": target / "requirements-migration-factory.txt",
     }
     for source in (FACTORY_ROOT / "docs").glob("*.md"):
         files[source] = target / "docs" / source.name
@@ -174,17 +199,110 @@ def copy_factory_controls(target: Path) -> None:
         if source.suffix in {".py", ".sh"}:
             files[source] = target / "scripts" / source.name
 
-    for source, destination in files.items():
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        if not destination.exists():
-            shutil.copy2(source, destination)
-
     for source_directory, destination_directory in (
         (TARGET_CONTROLS_ROOT / ".github/agents", target / ".github/agents"),
         (TARGET_CONTROLS_ROOT / ".github/skills", target / ".github/skills"),
     ):
         if source_directory.is_dir():
-            shutil.copytree(source_directory, destination_directory, dirs_exist_ok=True)
+            for source in source_directory.rglob("*"):
+                if source.is_file():
+                    files[source] = destination_directory / source.relative_to(source_directory)
+    return files
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_pack_record(target: Path, files: dict[Path, Path]) -> None:
+    record = load_pack_manifest()
+    record["managedFiles"] = {
+        destination.relative_to(target).as_posix(): sha256_file(source)
+        for source, destination in sorted(files.items(), key=lambda item: item[1].as_posix())
+    }
+    destination = target / TARGET_PACK_RECORD
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def copy_factory_controls(target: Path) -> None:
+    files = managed_factory_files(target)
+    source_manifest = load_pack_manifest()
+    record_path = target / TARGET_PACK_RECORD
+    if record_path.is_file():
+        target_manifest = load_json(record_path)
+        if target_manifest.get("version") != source_manifest["version"]:
+            raise InputError(
+                "Target controls use implementation pack version "
+                f"{target_manifest.get('version', '<unknown>')}; current version is "
+                f"{source_manifest['version']}. Run 'migration_factory.py upgrade <input>' "
+                "and review the proposed changes before applying them."
+            )
+        drifted = [
+            destination.relative_to(target).as_posix()
+            for source, destination in files.items()
+            if destination.is_file() and destination.read_bytes() != source.read_bytes()
+        ]
+        if drifted:
+            raise InputError(
+                "Managed factory controls differ from the recorded pack version: "
+                + ", ".join(sorted(drifted))
+                + ". Run the explicit upgrade command to review and reconcile them."
+            )
+    else:
+        conflicts = [
+            destination.relative_to(target).as_posix()
+            for source, destination in files.items()
+            if destination.is_file() and destination.read_bytes() != source.read_bytes()
+        ]
+        if conflicts:
+            raise InputError(
+                "Target contains unversioned factory-control files that differ from this pack: "
+                + ", ".join(sorted(conflicts))
+                + ". Run the explicit upgrade command to review adoption."
+            )
+
+    for source, destination in files.items():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if not destination.exists():
+            shutil.copy2(source, destination)
+    write_pack_record(target, files)
+
+
+def upgrade_controls(input_path: Path, apply_changes: bool) -> None:
+    data = load_json(input_path)
+    validate_input(data)
+    target = Path(data["targetRepository"]).expanduser()
+    if not target.is_dir():
+        raise InputError(f"Target repository does not exist: {target}")
+
+    files = managed_factory_files(target)
+    changes: list[tuple[Path, Path]] = []
+    for source, destination in files.items():
+        if not destination.is_file() or destination.read_bytes() != source.read_bytes():
+            changes.append((source, destination))
+
+    if not changes:
+        write_pack_record(target, files)
+        print(f"Factory controls already match pack {load_pack_manifest()['version']}.")
+        return
+
+    if not apply_changes:
+        for source, destination in sorted(changes, key=lambda item: item[1].as_posix()):
+            before = destination.read_text(encoding="utf-8").splitlines(keepends=True) if destination.is_file() else []
+            after = source.read_text(encoding="utf-8").splitlines(keepends=True)
+            relative = destination.relative_to(target).as_posix()
+            sys.stdout.writelines(
+                difflib.unified_diff(before, after, fromfile=f"a/{relative}", tofile=f"b/{relative}")
+            )
+        print("Review the diff, then rerun with --apply to replace only managed factory controls.")
+        return
+
+    for source, destination in changes:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+    write_pack_record(target, files)
+    print(f"Applied implementation pack {load_pack_manifest()['version']} controls: {target}")
 
 
 def bootstrap(input_path: Path) -> None:
@@ -292,6 +410,12 @@ def new_slice(input_path: Path, slice_id: str, method: str, route: str, capabili
         template_text = (FACTORY_ROOT / "templates" / template_name).read_text(encoding="utf-8")
         (slice_directory / template_name).write_text(template_text, encoding="utf-8")
 
+    metrics = json.loads((FACTORY_ROOT / "templates/factory-metrics.json").read_text(encoding="utf-8"))
+    metrics["sliceId"] = slice_id
+    (slice_directory / "factory-metrics.json").write_text(
+        json.dumps(metrics, indent=2) + "\n", encoding="utf-8"
+    )
+
     design_review = json.loads(
         (FACTORY_ROOT / "templates/design-review.json").read_text(encoding="utf-8")
     )
@@ -353,10 +477,20 @@ def scaffold_target(input_path: Path, slice_id: str) -> None:
 
     design_review = load_json(slice_directory / "design-review.json")
     architecture = design_review["architecture"]
-    if architecture["selectedProfile"] != "aspnet-core-ef-v1":
+    selected_profile = architecture["selectedProfile"]
+    if selected_profile != "aspnet-core-ef-v1":
         raise InputError(
             "Automatic target scaffolding supports only the reviewed aspnet-core-ef-v1 profile. "
             "Use the approved implementation plan for another selected profile."
+        )
+    profile = load_target_profile(selected_profile)
+    profile_metadata = profile.get("profile", {})
+    selected_version = architecture.get("selectedProfileVersion")
+    if selected_version != profile_metadata.get("version"):
+        raise InputError(
+            f"Design selects {selected_profile} version {selected_version}; this pack provides "
+            f"version {profile_metadata.get('version')}. Run an explicit pack upgrade or retain "
+            "the reviewed profile assets for the in-flight slice."
         )
     if architecture["profileFit"] != "fit":
         raise InputError(
@@ -365,21 +499,21 @@ def scaffold_target(input_path: Path, slice_id: str) -> None:
         )
 
     selected_components = architecture["selectedComponents"]
-    allowed_components = {
-        "Api",
-        "Contracts",
-        "Application",
-        "Domain",
-        "Infrastructure.Persistence",
-        "Infrastructure.Integrations",
-        "Compatibility",
-    }
+    projects = profile.get("projects")
+    if not isinstance(projects, dict):
+        raise InputError("Selected target profile has no project definitions.")
+    allowed_components = set(projects)
     if not all(isinstance(component, str) for component in selected_components):
         raise InputError("Every selected architecture component must be a string.")
     unknown_components = sorted(set(selected_components) - allowed_components)
     if unknown_components:
         raise InputError(f"Unknown aspnet-core-ef-v1 components: {', '.join(unknown_components)}")
-    missing_components = sorted({"Api", "Contracts", "Application"} - set(selected_components))
+    required_components = profile.get("scaffolding", {}).get("required_components")
+    if not isinstance(required_components, list) or not all(
+        isinstance(component, str) for component in required_components
+    ):
+        raise InputError("Selected target profile has no valid scaffolding.required_components.")
+    missing_components = sorted(set(required_components) - set(selected_components))
     if missing_components:
         raise InputError(
             "The ASP.NET Core Web API reference profile requires selected components: "
@@ -390,6 +524,15 @@ def scaffold_target(input_path: Path, slice_id: str) -> None:
         print(f"Reviewed design accepted; existing target solution retained: {target}")
         return
 
+    target_framework = profile.get("runtime", {}).get("target_framework")
+    if not isinstance(target_framework, str) or not target_framework:
+        raise InputError("Selected target profile has no runtime.target_framework.")
+    if data.get("targetFramework", target_framework) != target_framework:
+        raise InputError(
+            f"Exact profile fit requires targetFramework={target_framework}; input requested "
+            f"{data.get('targetFramework')}. Record an adapted design instead of automatic scaffolding."
+        )
+
     with tempfile.TemporaryDirectory(prefix="migration-target-") as temporary_directory:
         generated = Path(temporary_directory) / "target"
         subprocess.run(
@@ -397,7 +540,7 @@ def scaffold_target(input_path: Path, slice_id: str) -> None:
                 str(FACTORY_ROOT / "scripts/new-migration-solution.sh"),
                 data["solutionName"],
                 str(generated),
-                data.get("targetFramework", "net10.0"),
+                target_framework,
                 ",".join(selected_components),
             ],
             check=True,
@@ -436,6 +579,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scaffold_parser.add_argument("input", type=Path)
     scaffold_parser.add_argument("--slice", required=True)
+
+    upgrade_parser = subparsers.add_parser(
+        "upgrade", help="Preview or explicitly apply a versioned factory-control upgrade"
+    )
+    upgrade_parser.add_argument("input", type=Path)
+    upgrade_parser.add_argument(
+        "--apply", action="store_true", help="Apply the reviewed managed-control changes"
+    )
     return parser
 
 
@@ -451,6 +602,8 @@ def main() -> int:
             new_slice(args.input, args.id, args.method, args.route, args.capability)
         elif args.command == "scaffold-target":
             scaffold_target(args.input, args.slice)
+        elif args.command == "upgrade":
+            upgrade_controls(args.input, args.apply)
         return 0
     except (InputError, subprocess.CalledProcessError) as error:
         print(f"ERROR: {error}", file=sys.stderr)

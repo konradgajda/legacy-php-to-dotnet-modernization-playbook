@@ -26,10 +26,18 @@ jobs:
       - name: Validate YAML, factory contracts, and documentation links
         run: python scripts/validate_playbook.py
 
+      - name: Test PHP Web API implementation pack controls
+        run: >-
+          python -m unittest discover
+          -s factory/implementation-packs/php-webapi-to-aspnet-core/tests
+          -v
+
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Build golden migration solution
         run: dotnet build factory/templates/dotnet-migration-solution/GoldenMigration.sln
@@ -38,3 +46,15 @@ jobs:
         run: >-
           dotnet run --no-build
           --project factory/templates/dotnet-migration-solution/tests/GoldenMigration.Architecture.Tests/GoldenMigration.Architecture.Tests.csproj
+
+      - name: Smoke-test generated ASP.NET Core target
+        shell: bash
+        run: |
+          smoke_directory="$(mktemp -d)"
+          trap 'rm -rf -- "$smoke_directory"' EXIT
+          bash factory/implementation-packs/php-webapi-to-aspnet-core/scripts/new-migration-solution.sh \
+            Smoke "$smoke_directory" net10.0 \
+            Api,CompositionRoot,Contracts,Application,Infrastructure.Persistence
+          dotnet build "$smoke_directory/Smoke.sln"
+          python factory/implementation-packs/php-webapi-to-aspnet-core/scripts/validate_architecture.py \
+            "$smoke_directory" --strict-warnings

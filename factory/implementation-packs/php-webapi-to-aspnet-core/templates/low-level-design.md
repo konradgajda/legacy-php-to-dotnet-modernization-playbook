@@ -5,7 +5,7 @@
 - Slice ID: TODO_REQUIRED
 - Endpoint(s): TODO_REQUIRED
 - Source implementation path(s): TODO_REQUIRED
-- Target profile/version: `aspnet-core-ef-v1` / `1.0.0`
+- Target profile/version: `aspnet-core-ef-v1` / `1.1.0`
 - Related ADRs: TODO_REQUIRED or `None`
 
 ## Contract
@@ -38,7 +38,13 @@ sequenceDiagram
 - Application use case, inputs, and outcomes: TODO_REQUIRED
 - Domain invariants/value objects: TODO_REQUIRED or `None`
 - Persistence ports, adapters, projections, and write outcomes: TODO_REQUIRED
+- Read requirements: filters, ordering, paging, projection, cardinality, consistency, and indexes: TODO_REQUIRED
+- Write requirements: intent, transaction, concurrency, idempotency, generated values, and outcomes: TODO_REQUIRED
 - Integration ports/adapters: TODO_REQUIRED or `None`
+- File capability operations and provider-neutral semantics: TODO_REQUIRED or `None`
+- Local-directory/SFTP/object-storage adapter selection and CompositionRoot registration: TODO_REQUIRED or `None`
+- Shared adapter conformance suite and provider-specific tests: TODO_REQUIRED or `None`
+- Realistic local integration-test dependencies and commands: TODO_REQUIRED or `None`
 - Pure mapping locations: TODO_REQUIRED
 - Compatibility adapters and removal criteria: TODO_REQUIRED or `None`
 
@@ -66,19 +72,24 @@ sequenceDiagram
 - Streaming/buffering strategy: TODO_REQUIRED
 - Latency and allocation baseline/budget: TODO_REQUIRED
 - Measurement command/environment: TODO_REQUIRED
+- Warm-up, cache state, concurrency, randomized ordering, and measured-pass count: TODO_REQUIRED
+- Full-dataset sampling and repeatable outlier investigation: TODO_REQUIRED or `None`
 
 ## Observability And Operations
 
 - Structured logs and redaction: TODO_REQUIRED
 - Metrics/traces: TODO_REQUIRED
+- Performance-case correlation and duration attribution: TODO_REQUIRED
 - Health/dependency behavior: TODO_REQUIRED
 - Failure, retry, timeout, and cancellation behavior: TODO_REQUIRED
 - Rollout, rollback, and reconciliation: TODO_REQUIRED
+- Temporary integration transition, authoritative writer, owner, and removal gate: TODO_REQUIRED or `None`
 
 ## Verification
 
 - Unit/architecture/contract/integration tests: TODO_REQUIRED
 - LINQPad happy/unhappy regression: TODO_REQUIRED
+- Controlled known-bad result and expected comparator failure: TODO_REQUIRED
 - Database before/after comparison: TODO_REQUIRED
 - Coverage/Sonar/security evidence: TODO_REQUIRED
 - Open risks and fit-gaps: TODO_REQUIRED or `None`

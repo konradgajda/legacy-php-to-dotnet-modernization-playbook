@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "sliceId": "TODO_REQUIRED",
   "sourceRevision": "TODO_REQUIRED",
   "targetRevision": "TODO_REQUIRED",
@@ -28,5 +28,13 @@
     "parityHarness": "TODO_REQUIRED",
     "architecture": "python3 scripts/validate_architecture.py . --strict-warnings",
     "quality": "python3 scripts/validate_slice.py migration/slices/TODO_REQUIRED --phase complete"
+  },
+  "receipts": {
+    "knownBad": "evidence/receipts/knownBad.json",
+    "targetTests": "evidence/receipts/targetTests.json",
+    "architecture": "evidence/receipts/architecture.json",
+    "parity": "evidence/receipts/parity.json",
+    "security": "evidence/receipts/security.json",
+    "performance": "evidence/receipts/performance.json"
   }
 }

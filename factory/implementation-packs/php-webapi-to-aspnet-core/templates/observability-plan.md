@@ -40,11 +40,14 @@ redaction and never enables body, credential, token, or personal-data logging.
 - Request rate, duration, failure, retry, and dependency metrics: TODO_REQUIRED
 - Business anomaly counters derived from the legacy analysis: TODO_REQUIRED
 - Health signals and dependency readiness: TODO_REQUIRED
+- LINQPad case-to-log/trace correlation mechanism using safe identifiers: TODO_REQUIRED
+- Database, external-call, serialization, and total-duration attribution: TODO_REQUIRED
 
 ## Alerts And Diagnostic Playbook
 
 - Alert thresholds, windows, and minimum sample counts: TODO_REQUIRED
 - Baselines and anomaly/change detection: TODO_REQUIRED
+- Repeated slow-record threshold, minimum passes, and investigation workflow: TODO_REQUIRED
 - Dashboard/report locations: TODO_REQUIRED
 - Correlation-to-root-cause workflow: TODO_REQUIRED
 - Verification using controlled warning/error scenarios: TODO_REQUIRED

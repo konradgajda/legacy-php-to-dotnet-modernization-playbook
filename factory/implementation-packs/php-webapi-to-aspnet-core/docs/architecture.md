@@ -22,11 +22,15 @@ When the slice review selects this profile, the allowed dependency direction is:
 
 ```mermaid
 flowchart LR
-    API[Api and composition root] --> APP[Application]
+    HOST[CompositionRoot] --> API[Api]
+    HOST --> APP[Application]
+    HOST --> CONTRACTS[Contracts]
+    HOST --> COMPAT[Compatibility]
+    HOST --> PERSIST[Infrastructure.Persistence]
+    HOST --> INTEGRATIONS[Infrastructure.Integrations]
+    API --> APP[Application]
     API --> CONTRACTS[Contracts]
     API --> COMPAT[Compatibility]
-    API --> PERSIST[Infrastructure.Persistence]
-    API --> INTEGRATIONS[Infrastructure.Integrations]
     APP --> DOMAIN[Domain]
     PERSIST --> APP
     PERSIST --> DOMAIN
@@ -36,23 +40,25 @@ flowchart LR
     COMPAT --> CONTRACTS
 ```
 
-Infrastructure references in `Api` exist only to register implementations. Controllers may
-reference `Application` and `Contracts`, never infrastructure types.
+`CompositionRoot` owns process startup and implementation registration. `Api` cannot reference
+infrastructure projects, so controllers are structurally unable to compile against their types.
 
 ## Project Responsibilities
 
 | Project | Put here | Never put here |
 | --- | --- | --- |
-| `Api` | Controllers, model binding, auth, middleware, OpenAPI, DI | Business rules, SQL, `DbContext` access |
+| `Api` | Controllers, model binding, auth, middleware, OpenAPI | Business rules, SQL, `DbContext` access |
+| `CompositionRoot` | Process startup, configuration assembly, DI registration | Controllers, business rules, data access |
 | `Contracts` | Public request/response/error DTOs, JSON metadata | Behavior, EF attributes, repositories |
-| `Application` | Use cases, validation, result types, ports | `IActionResult`, HTTP context, EF types |
+| `Application` | Use cases, validation, result types, capability-specific ports | `IActionResult`, HTTP context, EF types |
 | `Domain` | Invariants, entities, value objects, domain services | HTTP, JSON, EF, legacy wire quirks |
-| `Infrastructure.Persistence` | EF models/configuration, queries, repositories, commits | HTTP response shaping, business policy |
+| `Infrastructure.Persistence` | EF models/configuration, queries, persistence adapters, commits | HTTP response shaping, business policy |
 | `Infrastructure.Integrations` | External-system adapters | Controller or domain policy |
 | `Compatibility` | Temporary legacy formatting/binding adapters | New business rules, general utilities |
 
-Do not create a separate `Repository` project by default. Repository interfaces are application
-ports and belong near the use cases that consume them. Add a separate abstractions assembly only
+Do not create a separate `Repository` project or `IGenericRepository<T>` by default. Application
+ports should express use-case needs (`ICustomerLookup`, `IUpdateCustomerStore`) and belong near the
+use cases that consume them; they do not need to be named repositories. Add a separate abstractions assembly only
 when multiple independently deployed applications genuinely share that contract.
 
 ## Controllers
@@ -85,14 +91,71 @@ Reverse-engineered EF classes remain in a clearly marked generated folder. Never
 classes for behavior and never expose them outside persistence. Prefer:
 
 - `AsNoTracking` and direct projections for reads.
-- Purpose-specific repository methods and models over `IGenericRepository<T>`.
+- Purpose-specific query/store ports and models over `IGenericRepository<T>`.
 - Optimistic concurrency or affected-row checks for writes.
 - Explicit transaction ownership around one use case.
 - One `DbContext` per physical database or transactional boundary.
 - Parameterized LINQ/raw SQL and cancellation-aware async calls.
 
-A repository write must return a meaningful outcome or throw on invariant failure. Silent
+A persistence write must return a meaningful outcome or throw on invariant failure. Silent
 "record disappeared, return success" behavior is forbidden.
+
+### Requirement-Driven Repository Boundary
+
+Calling an Infrastructure.Persistence implementation a repository is valid. The important boundary
+is that Application owns a purpose-specific interface based on what the use case must read or write,
+while the repository implements it with EF Core or another provider. Do not begin with one generic
+repository operation per generated table and then force the use case through that shape.
+
+For reads, define the required filters, ordering, paging, projection, maximum cardinality, consistency,
+and cancellation behavior. Query only required columns, use no-tracking projections where appropriate,
+and verify the query plan and indexes with representative data.
+
+For writes, define the business intent, affected records, transaction boundary, concurrency behavior,
+database-generated values, idempotency, and explicit not-found/conflict outcomes. Keep commits and
+transactions inside Infrastructure.Persistence while the application use case owns orchestration and
+outcome meaning.
+
+## Replaceable File-Storage Adapters
+
+A typical staged migration may move from a directory on the legacy Linux host, to an SFTP-accessible
+dependency while the target runs in Kubernetes, and later to Azure Blob Storage. The Application
+project should depend on a capability-specific port such as `IDocumentStore`, not on filesystem,
+SFTP, Kubernetes, or Azure SDK types.
+
+The port describes only application-required operations and outcomes. For example:
+
+```csharp
+public interface IDocumentStore
+{
+    Task<DocumentReadResult> ReadAsync(
+        DocumentKey key,
+        Stream destination,
+        CancellationToken cancellationToken);
+
+    Task<StoreDocumentResult> StoreAsync(
+        DocumentKey key,
+        Stream content,
+        DocumentWriteOptions options,
+        CancellationToken cancellationToken);
+}
+```
+
+`LocalDirectoryDocumentStore`, `SftpDocumentStore`, and `BlobDocumentStore` are separate
+Infrastructure.Integrations implementations. `CompositionRoot` selects and injects the approved
+implementation. Controllers and application use cases contain no provider selection, connection
+details, path construction, or SDK-specific exception handling.
+
+The abstraction must not pretend the providers are identical. Define required overwrite,
+idempotency, visibility, metadata, content-type, maximum-size, streaming, concurrency, and failure
+semantics in the port. If the application requires atomic rename, locking, directory traversal, or
+ordered listing that an object store cannot provide, record a fit-gap and redesign the workflow or
+make that capability explicit.
+
+Run one provider-neutral conformance suite against every adapter, plus provider-specific integration
+tests. Changing the dependency-injection registration is safe only when the new adapter satisfies
+the accepted capability contract and migration, reconciliation, rollback, monitoring, and
+authoritative-writer decisions are complete.
 
 ## Contracts And Mapping
 

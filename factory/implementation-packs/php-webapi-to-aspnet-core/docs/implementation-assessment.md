@@ -1,12 +1,14 @@
 # Implementation Pack Assessment
 
-Assessment date: 2026-08-20
+Assessment date: 2026-08-21
 
 ## Summary
 
 The methodology and engineering direction are stronger than the current automation around the
 implementation pack. The pack is suitable for disciplined solution implementation and further
-piloting, but it should not yet be presented as a fully productized, unattended migration platform.
+piloting, but it should not yet be presented as a fully productized autonomous migration platform.
+Its intended claim is narrower: agent-executed work after human-governed safety, contract, and
+architecture decisions.
 These scores assess this implementation pack, not the host playbook, an enterprise platform team's
 delivery capabilities, or the maturity of a target application generated from it.
 
@@ -38,12 +40,15 @@ organization-specific platform engineering.
 - Structured diagnostics, alert ownership, redaction, and time-bounded verbosity are designed before implementation.
 - Lessons must change a reusable control or record an explicit decision to become complete.
 - Private implementation evidence is separated from organization-neutral reusable guidance.
+- The target profile now drives dependency validation and structurally isolates controllers from infrastructure.
+- Versioned pack adoption prevents bootstrap from silently mixing control generations.
+- Promotion commands can emit receipts containing exit codes, versions, revisions, and hashes.
 
 ## Current Solution-Implementation Priorities
 
-1. Pilot a complete synthetic or authorized capability slice through bootstrap, design, scaffold, implementation, and completion gates.
+1. Pilot one synthetic read slice and one write/concurrency slice through every factory gate in CI.
 2. Strengthen semantic architecture validation where regex checks can miss aliases or unconventional source layout.
-3. Derive more evidence fields from command output instead of relying on editable Boolean declarations.
+3. Parse test, coverage, parity, and analyzer outputs into quality summaries instead of retaining editable summary fields.
 4. Keep schemas, templates, profiles, and validators synchronized through focused pack-level tests.
 5. Reduce Bash and LINQPad portability constraints only when another execution environment is actually required.
 

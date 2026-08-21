@@ -9,7 +9,8 @@ profile:
   description: Layered ASP.NET Core migration profile for controlled legacy replacement.
 
 runtime:
-  dotnet: 8.0-or-later
+  target_framework: net8.0
+  sdk: 8.0.x
   nullable_reference_types: true
   implicit_usings: true
   treat_warnings_as_errors: true
@@ -128,3 +129,15 @@ validation:
     restore: dotnet restore --locked-mode
     build: dotnet build --no-restore
     test: dotnet test --no-build
+  rule_coverage:
+    ARCH001: controller_dependency_validation
+    ARCH002: transport_type_graph_validation
+    ARCH003: forbidden_package_and_namespace_validation
+    ARCH004: save_changes_location_validation
+    ARCH005: project_dependency_graph
+    ARCH006: project_dependency_graph
+
+assets:
+  golden_solution: ../../templates/dotnet-migration-solution/GoldenMigration.sln
+  architecture_validator: ../../templates/dotnet-migration-solution/tests/GoldenMigration.Architecture.Tests
+  compatibility_rules: ../../rules/compatibility-rules.yaml

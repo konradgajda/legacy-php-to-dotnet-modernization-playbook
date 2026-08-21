@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "sliceId": "TODO_REQUIRED",
+  "profileDecision": "TODO_REQUIRED",
+  "durationMinutes": {
+    "discovery": null,
+    "design": null,
+    "implementation": null,
+    "parityRepair": null
+  },
+  "mismatchesFound": null,
+  "manualInterventions": null,
+  "rulesOverridden": null,
+  "validatorFalsePositives": null,
+  "escapedDefects": null
+}

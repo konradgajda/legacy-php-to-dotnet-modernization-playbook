@@ -6,66 +6,123 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+import yaml
 
-
-ALLOWED_REFERENCES = {
-    "Api": {
-        "Application",
-        "Contracts",
-        "Compatibility",
-        "Infrastructure.Persistence",
-        "Infrastructure.Integrations",
-    },
-    "Contracts": set(),
-    "Application": {"Domain"},
-    "Domain": set(),
-    "Infrastructure.Persistence": {"Application", "Domain"},
-    "Infrastructure.Integrations": {"Application", "Domain"},
-    "Compatibility": {"Application", "Contracts"},
+PACK_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_PROFILE = PACK_ROOT / "profiles/aspnet-core-ef-v1.yaml"
+SUPPORTED_COVERAGE = {
+    "application_port_review",
+    "async_cancellation_review",
+    "compatibility_evidence",
+    "controller_dependencies",
+    "deferred_capability_gate",
+    "design_gate",
+    "forbidden_frameworks",
+    "observability_gate",
+    "post_write_reread_review",
+    "project_dependency_graph",
+    "pure_mapping_review",
+    "save_changes_location",
+    "system_time_scan",
+    "transport_neutral_application",
+    "transport_type_review",
+    "write_outcome_review",
 }
 
-FORBIDDEN_PACKAGES = {
-    "Application": ("Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore"),
-    "Domain": ("Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore"),
-    "Contracts": ("Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore"),
-}
+
+def load_profile(path: Path) -> tuple[dict[str, set[str]], dict[str, tuple[str, ...]]]:
+    try:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, yaml.YAMLError) as error:
+        raise ValueError(f"cannot load target profile {path}: {error}") from error
+    if not isinstance(document, dict):
+        raise ValueError(f"target profile must be a mapping: {path}")
+
+    projects = document.get("projects")
+    if not isinstance(projects, dict) or not projects:
+        raise ValueError("target profile projects must be a non-empty mapping")
+
+    allowed_references: dict[str, set[str]] = {}
+    forbidden_packages: dict[str, tuple[str, ...]] = {}
+    known_roles = set(projects)
+    for role, raw_project in projects.items():
+        if not isinstance(role, str) or not isinstance(raw_project, dict):
+            raise ValueError("each target profile project must be a named mapping")
+        references = raw_project.get("may_reference")
+        packages = raw_project.get("forbidden_packages")
+        if not isinstance(references, list) or not all(isinstance(item, str) for item in references):
+            raise ValueError(f"projects.{role}.may_reference must be a string array")
+        if not isinstance(packages, list) or not all(isinstance(item, str) for item in packages):
+            raise ValueError(f"projects.{role}.forbidden_packages must be a string array")
+        unknown = sorted(set(references) - known_roles)
+        if unknown:
+            raise ValueError(f"projects.{role} references unknown roles: {', '.join(unknown)}")
+        allowed_references[role] = set(references)
+        forbidden_packages[role] = tuple(packages)
+
+    rules = document.get("architecture_rules")
+    rule_ids = {
+        rule.get("id")
+        for rule in rules or []
+        if isinstance(rule, dict) and isinstance(rule.get("id"), str)
+    }
+    coverage = document.get("validation", {}).get("rule_coverage")
+    if not isinstance(coverage, dict):
+        raise ValueError("validation.rule_coverage must be a mapping")
+    missing_coverage = sorted(rule_ids - set(coverage))
+    unknown_coverage = sorted(set(coverage) - rule_ids)
+    unsupported = sorted({value for value in coverage.values() if value not in SUPPORTED_COVERAGE})
+    if missing_coverage:
+        raise ValueError(f"architecture rules without validation coverage: {', '.join(missing_coverage)}")
+    if unknown_coverage:
+        raise ValueError(f"validation coverage references unknown rules: {', '.join(unknown_coverage)}")
+    if unsupported:
+        raise ValueError(f"unsupported validation coverage handlers: {', '.join(unsupported)}")
+
+    return allowed_references, forbidden_packages
 
 
-def project_role(project: Path) -> str | None:
+def project_role(project: Path, roles: set[str]) -> str | None:
     name = project.stem
-    for role in sorted(ALLOWED_REFERENCES, key=len, reverse=True):
+    for role in sorted(roles, key=len, reverse=True):
         if name == role or name.endswith(f".{role}"):
             return role
     return None
 
 
-def reference_role(include: str) -> str | None:
-    return project_role(Path(include.replace("\\", "/")))
+def reference_role(include: str, roles: set[str]) -> str | None:
+    return project_role(Path(include.replace("\\", "/")), roles)
 
 
 def line_number(text: str, offset: int) -> int:
     return text.count("\n", 0, offset) + 1
 
 
-def scan_projects(root: Path, errors: list[str]) -> None:
+def scan_projects(
+    root: Path,
+    allowed_references: dict[str, set[str]],
+    forbidden_packages: dict[str, tuple[str, ...]],
+    errors: list[str],
+) -> None:
+    roles = set(allowed_references)
     for project in sorted((root / "src").glob("**/*.csproj")):
-        role = project_role(project)
+        role = project_role(project, roles)
         if role is None:
-            errors.append(f"ARCH006 {project.relative_to(root)}: unknown source project role")
+            errors.append(f"ARCH015 {project.relative_to(root)}: unknown source project role")
             continue
 
         tree = ET.parse(project)
         references = [element.get("Include", "") for element in tree.findall(".//ProjectReference")]
         for include in references:
-            referenced_role = reference_role(include)
-            if referenced_role is None or referenced_role not in ALLOWED_REFERENCES[role]:
+            referenced_role = reference_role(include, roles)
+            if referenced_role is None or referenced_role not in allowed_references[role]:
                 errors.append(
-                    f"ARCH006 {project.relative_to(root)}: {role} may not reference {include}"
+                    f"ARCH015 {project.relative_to(root)}: {role} may not reference {include}"
                 )
 
         packages = [element.get("Include", "") for element in tree.findall(".//PackageReference")]
         for package in packages:
-            if any(package.startswith(prefix) for prefix in FORBIDDEN_PACKAGES.get(role, ())):
+            if any(package.startswith(prefix) for prefix in forbidden_packages.get(role, ())):
                 errors.append(
                     f"ARCH003 {project.relative_to(root)}: {role} may not reference package {package}"
                 )
@@ -97,7 +154,10 @@ def scan_sources(root: Path, errors: list[str], warnings: list[str]) -> None:
                 root,
                 path,
                 text,
-                re.compile(r"\bDbContext\b|\bI[A-Za-z0-9]*Repository\b|Infrastructure\.Persistence"),
+                re.compile(
+                    r"\bDbContext\b|\bI[A-Za-z0-9]*(?:Repository|Reader|Writer|Store|Gateway|Client)\b|"
+                    r"Infrastructure\.(?:Persistence|Integrations)"
+                ),
                 "ARCH001",
                 "controller accesses persistence instead of one application use case",
                 errors,
@@ -180,6 +240,7 @@ def scan_sources(root: Path, errors: list[str], warnings: list[str]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate migration target architecture")
     parser.add_argument("root", nargs="?", default=".", type=Path)
+    parser.add_argument("--profile", type=Path, default=DEFAULT_PROFILE)
     parser.add_argument("--strict-warnings", action="store_true")
     args = parser.parse_args()
 
@@ -190,7 +251,12 @@ def main() -> int:
 
     errors: list[str] = []
     warnings: list[str] = []
-    scan_projects(root, errors)
+    try:
+        allowed_references, forbidden_packages = load_profile(args.profile.resolve())
+    except ValueError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 2
+    scan_projects(root, allowed_references, forbidden_packages, errors)
     scan_sources(root, errors, warnings)
 
     for warning in warnings:

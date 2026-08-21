@@ -18,6 +18,7 @@ IMPLEMENTATION_PACK_PATH = (
 )
 PACK_SOURCE_PROFILE_PATH = IMPLEMENTATION_PACK_PATH / "profiles/php-legacy-source-v1.yaml"
 PACK_TARGET_PROFILE_PATH = IMPLEMENTATION_PACK_PATH / "profiles/aspnet-core-ef-v1.yaml"
+PACK_MANIFEST_PATH = IMPLEMENTATION_PACK_PATH / "pack.json"
 
 REQUIRED_FILES = (
     ROOT / "AGENTS.md",
@@ -43,6 +44,8 @@ REQUIRED_FILES = (
         "GoldenMigration.Architecture.Tests/Program.cs"
     ),
     IMPLEMENTATION_PACK_PATH / "README.md",
+    PACK_MANIFEST_PATH,
+    IMPLEMENTATION_PACK_PATH / "requirements.txt",
     IMPLEMENTATION_PACK_PATH / "docs/architecture.md",
     IMPLEMENTATION_PACK_PATH / "docs/migration-workflow.md",
     IMPLEMENTATION_PACK_PATH / "docs/implementation-assessment.md",
@@ -52,8 +55,10 @@ REQUIRED_FILES = (
     IMPLEMENTATION_PACK_PATH / "scripts/migration_factory.py",
     IMPLEMENTATION_PACK_PATH / "scripts/validate_slice.py",
     IMPLEMENTATION_PACK_PATH / "scripts/validate_architecture.py",
+    IMPLEMENTATION_PACK_PATH / "scripts/record_evidence.py",
     IMPLEMENTATION_PACK_PATH / "scripts/new-migration-solution.sh",
     IMPLEMENTATION_PACK_PATH / "templates/migration-input.example.json",
+    IMPLEMENTATION_PACK_PATH / "templates/factory-metrics.json",
     IMPLEMENTATION_PACK_PATH / "target-controls/AGENTS.md",
     IMPLEMENTATION_PACK_PATH / "target-controls/.github/copilot-instructions.md",
     ROOT / ".github/skills/php-dotnet-migration/SKILL.md",
@@ -200,6 +205,20 @@ def validate_profile(errors: list[str]) -> None:
     else:
         errors.append("target-profile.yaml: compatibility.rules_file is required")
 
+    assets = require_mapping(document.get("assets"), "target-profile.yaml: assets", errors)
+    for name, relative in assets.items():
+        if not isinstance(relative, str) or not (PROFILE_PATH.parent / relative).resolve().exists():
+            errors.append(f"target-profile.yaml: asset does not exist: {name}={relative}")
+
+    coverage = require_mapping(
+        validation.get("rule_coverage"), "target-profile.yaml: validation.rule_coverage", errors
+    )
+    declared_rules = {
+        rule.get("id") for rule in rules or [] if isinstance(rule, dict) and rule.get("id")
+    }
+    if set(coverage) != declared_rules:
+        errors.append("target-profile.yaml: every architecture rule must have exactly one coverage entry")
+
 
 def validate_unique_rule_ids(
     rules: list[Any],
@@ -256,6 +275,15 @@ def validate_compatibility_rules(errors: list[str]) -> None:
 
 
 def validate_implementation_pack(errors: list[str]) -> None:
+    try:
+        pack = json.loads(PACK_MANIFEST_PATH.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exception:
+        errors.append(f"pack.json: invalid JSON: {exception}")
+        pack = {}
+    for key in ("id", "version", "kernelCompatibility", "defaultSourceProfile", "defaultTargetProfile"):
+        if not pack.get(key):
+            errors.append(f"pack.json: {key} is required")
+
     source_document = require_mapping(
         load_yaml(PACK_SOURCE_PROFILE_PATH, errors),
         str(PACK_SOURCE_PROFILE_PATH),
@@ -301,6 +329,9 @@ def validate_implementation_pack(errors: list[str]) -> None:
         errors,
     )
     known_projects = set(projects)
+    for required_project in ("Api", "CompositionRoot", "Contracts", "Application"):
+        if required_project not in known_projects:
+            errors.append(f"aspnet-core-ef-v1.yaml: missing required project {required_project}")
     for name, project_value in projects.items():
         project = require_mapping(
             project_value,
@@ -321,6 +352,10 @@ def validate_implementation_pack(errors: list[str]) -> None:
                 f"aspnet-core-ef-v1.yaml: projects.{name} has unknown references: "
                 + ", ".join(unknown)
             )
+        if not isinstance(project.get("forbidden_packages"), list):
+            errors.append(
+                f"aspnet-core-ef-v1.yaml: projects.{name}.forbidden_packages must be a list"
+            )
 
     rules = target_document.get("architecture_rules")
     if not isinstance(rules, list) or not rules:
@@ -337,6 +372,40 @@ def validate_implementation_pack(errors: list[str]) -> None:
                 "aspnet-core-ef-v1.yaml: duplicate architecture rule IDs: "
                 + ", ".join(duplicates)
             )
+
+        coverage = target_document.get("validation", {}).get("rule_coverage")
+        if not isinstance(coverage, dict) or set(coverage) != set(rule_ids):
+            errors.append(
+                "aspnet-core-ef-v1.yaml: every architecture rule must have exactly one coverage entry"
+            )
+
+    assets = target_document.get("assets")
+    if not isinstance(assets, dict) or not assets:
+        errors.append("aspnet-core-ef-v1.yaml: assets must be a non-empty mapping")
+    else:
+        for name, relative in assets.items():
+            if not isinstance(relative, str) or not (PACK_TARGET_PROFILE_PATH.parent / relative).resolve().exists():
+                errors.append(f"aspnet-core-ef-v1.yaml: asset does not exist: {name}={relative}")
+
+    runtime = require_mapping(
+        target_document.get("runtime"), "aspnet-core-ef-v1.yaml: runtime", errors
+    )
+    if runtime.get("target_framework") != "net10.0" or runtime.get("sdk") != "10.0.x":
+        errors.append("aspnet-core-ef-v1.yaml: runtime must pin net10.0 and SDK 10.0.x")
+
+    scaffolding = require_mapping(
+        target_document.get("scaffolding"), "aspnet-core-ef-v1.yaml: scaffolding", errors
+    )
+    required_components = scaffolding.get("required_components")
+    if not isinstance(required_components, list) or set(required_components) != {
+        "Api",
+        "CompositionRoot",
+        "Contracts",
+        "Application",
+    }:
+        errors.append(
+            "aspnet-core-ef-v1.yaml: scaffolding.required_components must define the structural Web API minimum"
+        )
 
 
 def link_target(raw_target: str) -> str:

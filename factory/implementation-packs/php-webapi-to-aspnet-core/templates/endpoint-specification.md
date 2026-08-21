@@ -40,4 +40,5 @@
 - Happy, edge, validation, auth, not-found, conflict, and dependency-failure cases: TODO_REQUIRED
 - Controlled known-bad case: TODO_REQUIRED
 - Differential result: TODO_REQUIRED
+- Repeated record-level performance probe and correlated diagnostic evidence: TODO_REQUIRED or `None`
 - Approved deviations: TODO_REQUIRED or `None`

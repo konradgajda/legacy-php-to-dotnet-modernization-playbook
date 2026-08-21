@@ -6,6 +6,9 @@
 - Source revision: TODO_REQUIRED
 - Routes, entry points, and middleware inspected: TODO_REQUIRED
 - Runtime probes and fixture revision: TODO_REQUIRED
+- Source/documentation availability and confidence boundary: TODO_REQUIRED
+- Local legacy runtime/container and reproducible startup command: TODO_REQUIRED
+- Authorized backup or synthetic fixture, sanitization, and immutable `T0` reference: TODO_REQUIRED
 - Analysis owner and reviewer: TODO_REQUIRED
 
 ## Observable Contract
@@ -15,6 +18,7 @@
 - Authentication, authorization, and identity behavior actually observed: TODO_REQUIRED
 - Upstream gateway or infrastructure assumptions: TODO_REQUIRED
 - Known quirks and consumer dependencies: TODO_REQUIRED
+- Behavior partitions, data sampling rule, and unobserved scenarios: TODO_REQUIRED
 
 ## Execution Path
 
@@ -22,6 +26,7 @@
 - Business rules and decision points: TODO_REQUIRED
 - Database queries, tables, views, triggers, defaults, and transactions: TODO_REQUIRED
 - Files, queues, remote services, and other side effects: TODO_REQUIRED or `None`
+- Shared-folder/file semantics and transitional transport constraints: TODO_REQUIRED or `None`
 - Time, locale, encoding, and framework-dependent behavior: TODO_REQUIRED
 
 ## Operational Behavior

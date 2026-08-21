@@ -12,7 +12,7 @@
   },
   "targetApi": {
     "baseUrl": "http://127.0.0.1:5188",
-    "startCommand": ["dotnet", "run", "--project", "src/Example.Api"],
+    "startCommand": ["dotnet", "run", "--project", "src/Example.CompositionRoot"],
     "healthPath": "/health/ready"
   },
   "databases": [

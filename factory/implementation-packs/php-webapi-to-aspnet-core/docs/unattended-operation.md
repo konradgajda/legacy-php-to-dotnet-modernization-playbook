@@ -1,4 +1,4 @@
-# Unattended Factory Operation
+# Agent-Executed Operation With Human-Governed Gates
 
 ## Owner Input
 
@@ -14,6 +14,7 @@ The migration owner supplies only information the factory cannot safely infer:
 Copy `templates/migration-input.example.json`, fill it, and run:
 
 ```bash
+python3 -m pip install --requirement requirements-migration-factory.txt
 python3 scripts/migration_factory.py validate migration-input.json
 python3 scripts/migration_factory.py bootstrap migration-input.json
 python3 scripts/migration_factory.py new-slice migration-input.json \
@@ -23,14 +24,14 @@ python3 scripts/validate_slice.py migration/slices/locations-read --phase design
 python3 scripts/migration_factory.py scaffold-target migration-input.json --slice locations-read
 ```
 
-The migrator derives routes, scenarios, DTOs, application ports, EF access, mappings, and tests
+The agent derives routes, scenarios, DTOs, application ports, EF access, mappings, and tests
 from legacy code plus observed local behavior. It works endpoint by endpoint and records progress
 under `migration/slices/`. Bootstrap creates no target code. Slice creation seeds the matching
 read/write LINQPad harness under `migration/harnesses/` and creates the legacy analysis, LLD,
 working ADR, implementation plan, observability plan, design review, quality budget/results,
 evidence manifest, and lesson record.
 
-The migrator may scaffold target code only after the design gate passes. Intentional omissions are
+The agent may scaffold target code only after the design gate passes. Intentional omissions are
 approved deferred capabilities, not hidden gaps: each has an owner, target stage, review date,
 safeguards, monitoring, and acceptance criteria.
 
@@ -61,7 +62,17 @@ LINQPad evidence includes:
 
 Visual LINQPad output is useful during investigation but is not sufficient evidence by itself.
 Every path declared in the slice evidence manifest must resolve to a persisted file inside the
-slice. Run scaffold validation immediately after creation and completion validation at the gate:
+slice. Promotion evidence is created by executing commands through `record_evidence.py`, not by
+typing success values into JSON. Each receipt records the command, exit code, timestamps, pack and
+profile versions, revisions, output hash, and requested artifact hashes:
+
+```bash
+python3 scripts/record_evidence.py migration/slices/<slice-id> \
+  --name architecture -- \
+  python3 scripts/validate_architecture.py . --strict-warnings
+```
+
+Run scaffold validation immediately after creation and completion validation at the gate:
 
 ```bash
 python3 scripts/validate_slice.py migration/slices/<slice-id> --phase scaffold
@@ -71,7 +82,7 @@ python3 scripts/validate_slice.py migration/slices/<slice-id> --phase complete
 
 ## Iteration
 
-The migrator adds a reproducing target test for each mismatch, repairs the smallest owning layer,
+The agent adds a reproducing target test for each mismatch, repairs the smallest owning layer,
 reruns focused tests, then reruns the differential harness. A slice is complete only with zero
 unapproved mismatches, matching side effects, restored fixtures, passing architecture validation,
 and recorded release/rollback evidence.

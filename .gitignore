@@ -43,6 +43,8 @@ ScaffoldingReadMe.txt
 # Others
 ~$*
 *~
+__pycache__/
+*.py[cod]
 CodeCoverage/
 .vscode/
 

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -21,8 +23,19 @@ REQUIRED_FILES = (
     "scenarios.json",
     "quality-budget.json",
     "quality-results.json",
+    "factory-metrics.json",
     "evidence/manifest.json",
 )
+
+REQUIRED_RECEIPTS = (
+    "knownBad",
+    "targetTests",
+    "architecture",
+    "parity",
+    "security",
+    "performance",
+)
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def load_json(path: Path, errors: list[str]) -> dict[str, Any]:
@@ -242,7 +255,7 @@ def validate_design(slice_directory: Path, errors: list[str]) -> None:
         require_boolean(test_strategy.get(field), f"design-review.testStrategy.{field}", errors)
 
     architecture = review.get("architecture", {})
-    for field in ("decisionId", "selectedProfile"):
+    for field in ("decisionId", "selectedProfile", "selectedProfileVersion"):
         if not isinstance(architecture.get(field), str) or not architecture[field].strip():
             errors.append(f"design-review.architecture.{field} must be a non-empty string")
     if architecture.get("profileFit") not in {"fit", "adapt"}:
@@ -425,6 +438,116 @@ def validate_evidence_artifacts(
             errors.append(f"evidence artifact does not exist: {value}")
 
 
+def canonical_receipt_hash(receipt: dict[str, Any]) -> str:
+    unsigned = {key: value for key, value in receipt.items() if key != "receiptSha256"}
+    encoded = json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def validate_receipts(slice_directory: Path, manifest: dict[str, Any], errors: list[str]) -> None:
+    receipts = manifest.get("receipts")
+    if not isinstance(receipts, dict):
+        errors.append("evidence.receipts must be an object")
+        return
+    for name in REQUIRED_RECEIPTS:
+        relative = receipts.get(name)
+        label = f"evidence.receipts.{name}"
+        if not isinstance(relative, str) or not relative.strip():
+            errors.append(f"{label} must be a non-empty relative path")
+            continue
+        path = Path(relative)
+        resolved = (slice_directory / path).resolve()
+        if path.is_absolute() or (
+            slice_directory not in resolved.parents and resolved != slice_directory
+        ):
+            errors.append(f"{label} must remain inside the slice")
+            continue
+        receipt = load_json(resolved, errors)
+        if not receipt:
+            continue
+        if receipt.get("name") != name:
+            errors.append(f"{label} receipt name must be {name}")
+        command = receipt.get("command")
+        if not isinstance(command, list) or not command or not all(
+            isinstance(part, str) and part for part in command
+        ):
+            errors.append(f"{label} command must be a non-empty string array")
+        if receipt.get("exitCode") != 0:
+            errors.append(f"{label} command did not exit successfully")
+        for field in ("startedAt", "completedAt"):
+            if not isinstance(receipt.get(field), str) or not receipt[field].strip():
+                errors.append(f"{label}.{field} must be a non-empty timestamp")
+        for identity in ("pack", "profile"):
+            value = receipt.get(identity)
+            if not isinstance(value, dict) or not value.get("id") or not value.get("version"):
+                errors.append(f"{label}.{identity} must identify an id and version")
+        output = receipt.get("output")
+        if not isinstance(output, dict) or not SHA256.fullmatch(str(output.get("sha256", ""))):
+            errors.append(f"{label}.output must contain a SHA-256 hash")
+        else:
+            output_path = output.get("path")
+            if not isinstance(output_path, str):
+                errors.append(f"{label}.output.path must be a relative path")
+            else:
+                raw_log = Path(output_path)
+                log = (slice_directory / raw_log).resolve()
+                if raw_log.is_absolute() or (
+                    slice_directory not in log.parents and log != slice_directory
+                ):
+                    errors.append(f"{label}.output.path must remain inside the slice")
+                elif not log.is_file():
+                    errors.append(f"{label} output log does not exist: {output_path}")
+                elif hashlib.sha256(log.read_bytes()).hexdigest() != output["sha256"]:
+                    errors.append(f"{label} output log hash does not match the receipt")
+        expected_hash = canonical_receipt_hash(receipt)
+        if receipt.get("receiptSha256") != expected_hash:
+            errors.append(f"{label} receipt hash is invalid")
+        artifacts = receipt.get("artifacts")
+        if not isinstance(artifacts, dict):
+            errors.append(f"{label}.artifacts must be an object")
+        else:
+            for artifact_path, expected in artifacts.items():
+                if not isinstance(artifact_path, str):
+                    errors.append(f"{label} artifact paths must be strings")
+                    continue
+                raw_artifact = Path(artifact_path)
+                artifact = (slice_directory / raw_artifact).resolve()
+                if raw_artifact.is_absolute() or (
+                    slice_directory not in artifact.parents and artifact != slice_directory
+                ):
+                    errors.append(f"{label} hashed artifact must remain inside the slice: {artifact_path}")
+                elif not artifact.is_file():
+                    errors.append(f"{label} hashed artifact does not exist: {artifact_path}")
+                elif not SHA256.fullmatch(str(expected)):
+                    errors.append(f"{label} artifact hash is invalid: {artifact_path}")
+                elif hashlib.sha256(artifact.read_bytes()).hexdigest() != expected:
+                    errors.append(f"{label} artifact hash does not match: {artifact_path}")
+
+
+def validate_factory_metrics(slice_directory: Path, errors: list[str]) -> None:
+    metrics = load_json(slice_directory / "factory-metrics.json", errors)
+    if metrics.get("profileDecision") not in {"fit", "adapt", "reject"}:
+        errors.append("factory-metrics.profileDecision must be fit, adapt, or reject")
+    durations = metrics.get("durationMinutes")
+    if not isinstance(durations, dict):
+        errors.append("factory-metrics.durationMinutes must be an object")
+    else:
+        for name in ("discovery", "design", "implementation", "parityRepair"):
+            value = require_number(durations.get(name), f"factory-metrics.durationMinutes.{name}", errors)
+            if value < 0:
+                errors.append(f"factory-metrics.durationMinutes.{name} must not be negative")
+    for name in (
+        "mismatchesFound",
+        "manualInterventions",
+        "rulesOverridden",
+        "validatorFalsePositives",
+        "escapedDefects",
+    ):
+        value = require_number(metrics.get(name), f"factory-metrics.{name}", errors)
+        if value < 0 or not value.is_integer():
+            errors.append(f"factory-metrics.{name} must be a non-negative integer")
+
+
 def validate_complete(slice_directory: Path, errors: list[str]) -> None:
     validate_design(slice_directory, errors)
     for path in slice_directory.rglob("*"):
@@ -451,8 +574,10 @@ def validate_complete(slice_directory: Path, errors: list[str]) -> None:
     if manifest.get("unapprovedMismatchCount") != 0:
         errors.append("evidence.unapprovedMismatchCount must be zero")
     validate_evidence_artifacts(slice_directory, manifest, errors)
+    validate_receipts(slice_directory, manifest, errors)
 
     validate_quality(slice_directory, errors)
+    validate_factory_metrics(slice_directory, errors)
 
 
 def main() -> int:

@@ -1,6 +1,6 @@
 ---
 name: "PHP to .NET Migrator"
-description: "Autonomously migrate legacy PHP Web API endpoints to ASP.NET Core using the playbook implementation pack, local Docker databases, LINQPad behavioral parity, database-state comparison, and incremental capability slices."
+description: "Execute reviewed legacy PHP Web API endpoint migrations to ASP.NET Core using human-governed gates, local Docker databases, LINQPad behavioral parity, database-state comparison, and incremental capability slices."
 tools: [read, search, edit, execute, agent]
 agents: [Explore]
 argument-hint: "Provide a migration-input.json path and optionally an endpoint or slice ID."

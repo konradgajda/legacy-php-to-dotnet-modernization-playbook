@@ -32,8 +32,8 @@ When the reviewed design selects the ASP.NET Core reference profile, follow thes
 - `Infrastructure.Integrations` owns external HTTP, queue, mail, file, and storage adapters.
 - `Compatibility` owns temporary, identified legacy behavior with an owner, test, and removal
   criterion.
-- The API project is the composition root. Infrastructure references there are for DI wiring,
-  never controller access.
+- `CompositionRoot` owns startup and DI wiring. `Api` must not reference persistence or integration
+  projects, making infrastructure access from controllers structurally impossible.
 
 Use asynchronous I/O and propagate `CancellationToken`. Use parameterized queries. Keep EF
 entities inside persistence. Prefer explicit query and command models over generic repositories.
@@ -45,15 +45,18 @@ factory such as `Customer.FromDto(dto)`.
 Add a reproducing test before fixing a discovered mismatch. Keep changes slice-sized and do
 not mix generated EF output, behavioral changes, and unrelated cleanup.
 
-Use `migration-input.json` and the `php-dotnet-migration` skill for unattended work. Run local
+Use `migration-input.json` and the `php-dotnet-migration` skill for agent-executed work after the
+human-governed design and safety gates pass. Run local
 Docker databases and both APIs only from declared commands. LINQPad harnesses are executable
 specifications and permanent regression assets: cover happy and unhappy behavior, run a known-bad
 comparator self-test, persist JSON evidence, compare source/result database state, and restore
 write fixtures in `finally`. Run relevant harness cases throughout implementation, not only at the
 end.
 
-Create and update the endpoint specification, LLD, ADRs, evidence manifest, quality budget, and
-lesson record as the slice evolves. A lesson is complete only when it changes a reusable profile,
+Create and update the endpoint specification, LLD, ADRs, evidence manifest, factory metrics,
+quality budget, and lesson record as the slice evolves. Produce promotion evidence with
+`record_evidence.py`; do not type final success values without command receipts. A lesson is
+complete only when it changes a reusable profile,
 template, validator, generator, harness, or explicit decision.
 
 An intentionally omitted capability is allowed only as an approved deferred-capability record
