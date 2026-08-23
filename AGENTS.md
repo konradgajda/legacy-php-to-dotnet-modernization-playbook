@@ -28,6 +28,13 @@ When generating or reviewing a target ASP.NET migration:
 
 Do not place customer source, inventories, evidence, credentials, production-derived data, internal identifiers, or completed customer templates in this repository.
 
+Use the local knowledge library selectively. Retrieve from it for architecture decisions, unfamiliar
+patterns, security- or version-sensitive choices, disputed recommendations, and explicit research
+requests. Skip retrieval for routine mechanical edits when authoritative project evidence and accepted
+tests already determine the change. Treat retrieval latency as a cost: record it with the decision or
+migration gain when material, and stop using retrieval in a workflow when repeated measurements show
+no decision-quality or risk-reduction benefit.
+
 Enterprise pipelines, infrastructure, hosting, and environment access may be owned by other teams.
 Keep required commands and acceptance evidence explicit, record the owner and service-management
 request, and do not invent organization-specific deployment assets when the selected profile does

@@ -30,7 +30,7 @@ def original_question_payload(question: str) -> dict[str, Any]:
     return {
         "model": os.environ.get("KNOWLEDGE_CLOUD_MODEL", "gpt-5.4"),
         "instructions": (
-            "Answer in Polish. Independently verify the user's question against current primary sources. "
+            "Answer in English. Independently verify the user's question against current primary sources. "
             "Prefer official vendor documentation, standards bodies, legislation, and original research. "
             "Separate established facts, context-dependent recommendations, and unresolved uncertainty. "
             "Do not assume that any local library guidance is current; you have not received that library."
@@ -116,7 +116,7 @@ def github_payload(question: str) -> dict[str, Any]:
             {
                 "role": "system",
                 "content": (
-                    "Answer in Polish as an independent architecture reviewer. Separate durable guidance, "
+                    "Answer in English as an independent architecture reviewer. Separate durable guidance, "
                     "context-dependent recommendations, and uncertainty. You have not received the local library. "
                     "Do not claim live-current verification and recommend primary sources that should be checked."
                 ),

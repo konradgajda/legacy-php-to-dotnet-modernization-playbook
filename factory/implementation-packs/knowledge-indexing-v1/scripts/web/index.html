@@ -1,81 +1,81 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lokalna biblioteka wiedzy</title>
+  <title>Local knowledge library</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <main>
     <header>
-      <p class="eyebrow">Migration Factory · lokalna wiedza</p>
-      <h1>Znajdź odpowiedź<br>w swojej bibliotece.</h1>
-      <p class="lede">Hybrydowe wyszukiwanie łączy znaczenie pytania z dokładnymi terminami. Treść pozostaje na tym komputerze.</p>
+      <p class="eyebrow">Migration Factory · local knowledge</p>
+      <h1>Find an answer<br>in your library.</h1>
+      <p class="lede">Hybrid retrieval combines semantic meaning with exact terminology. Library content stays on this computer.</p>
     </header>
 
     <section class="search-panel" aria-labelledby="search-title">
-      <h2 id="search-title">O co chcesz zapytać?</h2>
+      <h2 id="search-title">What would you like to ask?</h2>
       <form id="search-form">
-        <label for="query">Pytanie</label>
+        <label for="query">Question</label>
         <textarea id="query" name="query" rows="3" maxlength="1000" required
-          placeholder="Np. Jak zachować kompatybilność kontraktu API podczas migracji?"></textarea>
+          placeholder="For example: How should API contract compatibility be preserved during migration?"></textarea>
         <div class="controls">
-          <label>Tryb
+          <label>Mode
             <select id="mode" name="mode">
-              <option value="answer" selected>Zapytaj bibliotekę</option>
-              <option value="search">Znajdź fragmenty</option>
+              <option value="answer" selected>Ask the library</option>
+              <option value="search">Find passages</option>
             </select>
           </label>
-          <label>Liczba wyników
+          <label>Result count
             <select id="limit" name="limit">
               <option>5</option><option selected>8</option><option>10</option><option>15</option><option>20</option>
             </select>
           </label>
-          <label class="toggle"><input id="metadata-only" type="checkbox"><span>Tylko metadane</span></label>
-          <label class="toggle"><input id="verify-current" type="checkbox"><span>Zweryfikuj aktualność w chmurze</span></label>
-          <label>Dostawca chmurowy
+          <label class="toggle"><input id="metadata-only" type="checkbox"><span>Metadata only</span></label>
+          <label class="toggle"><input id="verify-current" type="checkbox"><span>Verify current information in the cloud</span></label>
+          <label>Cloud provider
             <select id="cloud-providers" name="cloud-providers">
-              <option value="openai" selected>OpenAI · aktualne źródła</option>
-              <option value="github">GitHub · druga opinia</option>
+              <option value="openai" selected>OpenAI · current sources</option>
+              <option value="github">GitHub · second opinion</option>
               <option value="both">OpenAI + GitHub</option>
             </select>
           </label>
-          <button type="submit">Szukaj</button>
+          <button type="submit">Search</button>
         </div>
       </form>
-      <div id="status" class="status" role="status" aria-live="polite">Sprawdzanie lokalnej bazy…</div>
+      <div id="status" class="status" role="status" aria-live="polite">Checking the local database…</div>
     </section>
 
     <section id="results" class="results" aria-live="polite"></section>
   </main>
   <template id="result-template">
     <article class="result-card">
-      <div class="result-head"><span class="rank"></span><span class="source-kind">ŹRÓDŁO LOKALNE</span></div>
+      <div class="result-head"><span class="rank"></span><span class="source-kind">LOCAL SOURCE</span></div>
       <h2 class="title"></h2>
       <p class="path"></p>
       <p class="chunk-text"></p>
       <dl>
         <div><dt>PDF</dt><dd class="pdf-page"></dd></div>
-        <div><dt>Strona</dt><dd class="printed-page"></dd></div>
+        <div><dt>Page</dt><dd class="printed-page"></dd></div>
         <div><dt>Lexical</dt><dd class="lexical"></dd></div>
         <div><dt>Vector</dt><dd class="vector"></dd></div>
         <div><dt>RRF</dt><dd class="rrf"></dd></div>
       </dl>
-      <details><summary>Identyfikator i hash</summary><code class="identity"></code></details>
+      <details><summary>Identifier and hash</summary><code class="identity"></code></details>
     </article>
   </template>
   <template id="answer-template">
     <article class="answer-card">
-      <div class="answer-badge">ODPOWIEDŹ DORADCZA · MODEL LOKALNY</div>
-      <h2>Synteza</h2><p class="answer-summary"></p>
-      <section><h3>Kierunki z biblioteki</h3><div class="directions"></div></section>
-      <section><h3>Hipotezy do sprawdzenia</h3><div class="hypotheses"></div></section>
-      <section><h3>Aktualna weryfikacja</h3><div class="verification"></div></section>
-      <section><h3>Niezależna aktualna perspektywa</h3><div class="current-perspective"></div></section>
-      <section><h3>Dowody wymagane w projekcie</h3><ul class="project-checks"></ul></section>
-      <section><h3>Ograniczenia</h3><ul class="limitations"></ul></section>
-      <section><h3>Źródła lokalne</h3><div class="citations"></div></section>
+      <div class="answer-badge">ADVISORY ANSWER · LOCAL MODEL</div>
+      <h2>Synthesis</h2><p class="answer-summary"></p>
+      <section><h3>Directions from the library</h3><div class="directions"></div></section>
+      <section><h3>Hypotheses to test</h3><div class="hypotheses"></div></section>
+      <section><h3>Current verification needs</h3><div class="verification"></div></section>
+      <section><h3>Independent current perspective</h3><div class="current-perspective"></div></section>
+      <section><h3>Project evidence required</h3><ul class="project-checks"></ul></section>
+      <section><h3>Limitations</h3><ul class="limitations"></ul></section>
+      <section><h3>Local sources</h3><div class="citations"></div></section>
       <p class="cloud-boundary"></p>
     </article>
   </template>

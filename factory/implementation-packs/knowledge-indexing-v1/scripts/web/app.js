@@ -11,10 +11,10 @@ async function health() {
     const response = await fetch('/api/health', { cache: 'no-store' });
     const data = await response.json();
     if (!response.ok) throw new Error('unavailable');
-    statusBox.textContent = `Baza gotowa · ${data.activeChunkSets} aktywnych zestawów`;
+    statusBox.textContent = `Database ready · ${data.activeChunkSets} active sets`;
     statusBox.className = 'status ready';
   } catch {
-    statusBox.textContent = 'Baza chwilowo niedostępna';
+    statusBox.textContent = 'Database temporarily unavailable';
     statusBox.className = 'status error';
   }
 }
@@ -25,7 +25,7 @@ function render(rows) {
     const card = template.content.cloneNode(true);
     text(card.querySelector('.rank'), String(index + 1).padStart(2, '0'));
     text(card.querySelector('.title'), row.title);
-    text(card.querySelector('.path'), (row.section_path || []).join('  ›  '), row.chapter || 'Brak ścieżki sekcji');
+    text(card.querySelector('.path'), (row.section_path || []).join('  ›  '), row.chapter || 'No section path');
     const passage = card.querySelector('.chunk-text');
     if (row.chunk_text) text(passage, row.chunk_text); else passage.remove();
     text(card.querySelector('.pdf-page'), row.pdf_page_start);
@@ -53,8 +53,8 @@ function renderAnswer(answer) {
     card.querySelector(selector).append(block);
   });
   renderGoverned('.directions', answer.directions || [], value => `${value.text} · ${value.knowledgeClass} · ${value.status}`);
-  renderGoverned('.hypotheses', answer.hypotheses || [], value => `${value.text} Weryfikacja: ${value.verificationNeed}`);
-  renderGoverned('.verification', answer.currentVerification || [], value => `${value.claim} · ${value.status} · Źródła: ${(value.requiredPrimarySources || []).join(', ')}`);
+  renderGoverned('.hypotheses', answer.hypotheses || [], value => `${value.text} Verification: ${value.verificationNeed}`);
+  renderGoverned('.verification', answer.currentVerification || [], value => `${value.claim} · ${value.status} · Sources: ${(value.requiredPrimarySources || []).join(', ')}`);
   const perspective = answer.currentPerspective || { status: 'not-requested' };
   const perspectiveBox = card.querySelector('.current-perspective');
   const perspectiveText = document.createElement('p');
@@ -74,7 +74,7 @@ function renderAnswer(answer) {
   (answer.citations || []).forEach(citation => {
     const block = document.createElement('div'); block.className = 'citation-item';
     const path = (citation.locator.sectionPath || []).join(' › ');
-    block.textContent = `[${citation.id}] ${citation.title} · ${path} · PDF ${citation.locator.pdfPage} · str. ${citation.locator.printedPage}`;
+    block.textContent = `[${citation.id}] ${citation.title} · ${path} · PDF ${citation.locator.pdfPage} · page ${citation.locator.printedPage}`;
     card.querySelector('.citations').append(block);
   });
   text(card.querySelector('.cloud-boundary'), answer.cloudBoundary);
@@ -86,7 +86,7 @@ form.addEventListener('submit', async (event) => {
   const button = form.querySelector('button');
   button.disabled = true;
   results.replaceChildren();
-  statusBox.textContent = 'Przeszukiwanie lokalnej biblioteki…';
+  statusBox.textContent = 'Searching the local library…';
   statusBox.className = 'status working';
   try {
     const mode = document.querySelector('#mode').value;
@@ -105,14 +105,14 @@ form.addEventListener('submit', async (event) => {
     if (!response.ok) throw new Error(data.error || 'search-failed');
     if (mode === 'answer') {
       renderAnswer(data);
-      statusBox.textContent = 'Odpowiedź lokalna gotowa';
+      statusBox.textContent = 'Local answer ready';
     } else {
       render(data.results);
-      statusBox.textContent = data.count ? `Znaleziono ${data.count} fragmentów` : 'Brak wyników';
+      statusBox.textContent = data.count ? `Found ${data.count} passages` : 'No results';
     }
     statusBox.className = 'status ready';
   } catch {
-    statusBox.textContent = 'Wyszukiwanie nie powiodło się. Sprawdź stan kontenera.';
+    statusBox.textContent = 'The request failed. Check the container status.';
     statusBox.className = 'status error';
   } finally {
     button.disabled = false;
