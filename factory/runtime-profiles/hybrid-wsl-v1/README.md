@@ -147,6 +147,12 @@ implementation pack's `knowledge_retrieval.py initialize` command. It adds versi
 embeddings, GIN full-text and HNSW vector indexes, source freshness policy, retrieval audit records,
 and a persisted evaluation gate; it does not rewrite existing chunks or private artifacts.
 
+After import, evaluation, and explicit promotion, the owner can use the local browser UI at
+`http://127.0.0.1:8770`. Start it with the private environment file, base Compose file, GPU overlay,
+and `knowledge-retrieval` profile as documented in the knowledge indexing implementation pack. The
+web service exposes no non-loopback host port and receives neither the books mount nor the extraction
+workspace.
+
 ## Execution Plane Gate
 
 Run the worker CLI inside the isolated WSL distribution. It uses that distribution's .NET, Docker,

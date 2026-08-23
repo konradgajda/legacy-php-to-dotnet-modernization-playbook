@@ -122,13 +122,81 @@ services:
       - ${KNOWLEDGE_BOOKS_DIR:?set KNOWLEDGE_BOOKS_DIR in .env}:/books:ro
       - ${KNOWLEDGE_WORKSPACE_DIR:?set KNOWLEDGE_WORKSPACE_DIR in .env}:/knowledge-workspace
       - ${KNOWLEDGE_RUNS_DIR:?set KNOWLEDGE_RUNS_DIR in .env}:/knowledge-runs
-      - knowledge-model-cache:/model-cache
+      - ${KNOWLEDGE_MODEL_CACHE_DIR:?set KNOWLEDGE_MODEL_CACHE_DIR in the private env file}:/model-cache
     read_only: true
     tmpfs:
       - /tmp:size=2g,noexec,nosuid
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
+    networks: [factory-control]
+
+  knowledge-query:
+    profiles: [knowledge-retrieval]
+    build:
+      context: ../../..
+      dockerfile: factory/implementation-packs/knowledge-indexing-v1/Dockerfile
+    user: ${FACTORY_UID:-1000}:${FACTORY_GID:-1000}
+    entrypoint: [python, /app/knowledge_retrieval.py]
+    command: [--help]
+    environment:
+      KNOWLEDGE_DATABASE_HOST: postgres
+      POSTGRES_DB: migration_factory
+      POSTGRES_USER: migration_factory
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the private env file}
+      HF_HOME: /model-cache/huggingface
+    volumes:
+      - ${KNOWLEDGE_WORKSPACE_DIR:?set KNOWLEDGE_WORKSPACE_DIR in the private env file}:/knowledge-workspace:ro
+      - ${KNOWLEDGE_MODEL_CACHE_DIR:?set KNOWLEDGE_MODEL_CACHE_DIR in the private env file}:/model-cache
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [factory-control]
+
+  knowledge-web:
+    profiles: [knowledge-retrieval]
+    build:
+      context: ../../..
+      dockerfile: factory/implementation-packs/knowledge-indexing-v1/Dockerfile
+    restart: unless-stopped
+    user: ${FACTORY_UID:-1000}:${FACTORY_GID:-1000}
+    entrypoint: [python, /app/knowledge_web.py]
+    environment:
+      KNOWLEDGE_DATABASE_HOST: postgres
+      POSTGRES_DB: migration_factory
+      POSTGRES_USER: migration_factory
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the private env file}
+      KNOWLEDGE_MODEL_REF: BAAI/bge-m3
+      KNOWLEDGE_MODEL_REVISION: 5617a9f61b028005a4858fdac845db406aefb181
+      KNOWLEDGE_MODEL_DIMENSIONS: 1024
+      KNOWLEDGE_QUERY_DEVICE: auto
+      KNOWLEDGE_WEB_CLASSIFICATION_CEILING: restricted
+      KNOWLEDGE_WEB_PORT: 8770
+      HF_HOME: /model-cache/huggingface
+    ports:
+      - 127.0.0.1:${KNOWLEDGE_WEB_PORT:-8770}:8770
+    volumes:
+      - ${KNOWLEDGE_MODEL_CACHE_DIR:?set KNOWLEDGE_MODEL_CACHE_DIR in the private env file}:/model-cache
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8770/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
     networks: [factory-control]
 
   ollama:
@@ -161,4 +229,3 @@ volumes:
   postgres-data:
   redis-data:
   ollama-data:
-  knowledge-model-cache:

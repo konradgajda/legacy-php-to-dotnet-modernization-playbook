@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lokalna biblioteka wiedzy</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Migration Factory · lokalna wiedza</p>
+      <h1>Znajdź odpowiedź<br>w swojej bibliotece.</h1>
+      <p class="lede">Hybrydowe wyszukiwanie łączy znaczenie pytania z dokładnymi terminami. Treść pozostaje na tym komputerze.</p>
+    </header>
+
+    <section class="search-panel" aria-labelledby="search-title">
+      <h2 id="search-title">O co chcesz zapytać?</h2>
+      <form id="search-form">
+        <label for="query">Pytanie</label>
+        <textarea id="query" name="query" rows="3" maxlength="1000" required
+          placeholder="Np. Jak zachować kompatybilność kontraktu API podczas migracji?"></textarea>
+        <div class="controls">
+          <label>Liczba wyników
+            <select id="limit" name="limit">
+              <option>5</option><option selected>8</option><option>10</option><option>15</option><option>20</option>
+            </select>
+          </label>
+          <label class="toggle"><input id="metadata-only" type="checkbox"><span>Tylko metadane</span></label>
+          <button type="submit">Szukaj</button>
+        </div>
+      </form>
+      <div id="status" class="status" role="status" aria-live="polite">Sprawdzanie lokalnej bazy…</div>
+    </section>
+
+    <section id="results" class="results" aria-live="polite"></section>
+  </main>
+  <template id="result-template">
+    <article class="result-card">
+      <div class="result-head"><span class="rank"></span><span class="source-kind">ŹRÓDŁO LOKALNE</span></div>
+      <h2 class="title"></h2>
+      <p class="path"></p>
+      <p class="chunk-text"></p>
+      <dl>
+        <div><dt>PDF</dt><dd class="pdf-page"></dd></div>
+        <div><dt>Strona</dt><dd class="printed-page"></dd></div>
+        <div><dt>Lexical</dt><dd class="lexical"></dd></div>
+        <div><dt>Vector</dt><dd class="vector"></dd></div>
+        <div><dt>RRF</dt><dd class="rrf"></dd></div>
+      </dl>
+      <details><summary>Identyfikator i hash</summary><code class="identity"></code></details>
+    </article>
+  </template>
+  <script src="/app.js" defer></script>
+</body>
+</html>

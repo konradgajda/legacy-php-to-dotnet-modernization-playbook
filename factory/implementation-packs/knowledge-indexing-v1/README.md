@@ -110,9 +110,47 @@ python3 scripts/knowledge_retrieval.py search \
   --model-revision "$REVISION" --classification-ceiling internal
 ```
 
+In the WSL runtime, agents should use the isolated Compose CLI so neither the database password nor
+private paths appear in their command arguments:
+
+```bash
+docker compose --env-file /mnt/d/secrets/migration-factory.env \
+  -f factory/runtime-profiles/hybrid-wsl-v1/compose.yaml \
+  -f factory/runtime-profiles/hybrid-wsl-v1/compose.knowledge-gpu.yaml \
+  run --rm knowledge-query search '<bounded engineering question>' \
+  --model-revision 5617a9f61b028005a4858fdac845db406aefb181 \
+  --classification-ceiling restricted
+```
+
 Search combines language-neutral PostgreSQL full-text ranking and cosine vector ranking with
 Reciprocal Rank Fusion. It records the query hash, model, policy ceiling, ranks, and selected chunks;
 raw query text is not retained unless `--store-query` is explicitly supplied. Results are labelled
 as untrusted retrieved text. Version-sensitive, security-sensitive, and regulatory sources are
 excluded when their refresh evidence is missing or stale. Retrieved guidance remains advisory and
 requires current primary-source verification for time-sensitive claims.
+
+## Local Web Interface
+
+Start the browser interface with the private environment file and GPU overlay:
+
+```bash
+docker compose --env-file /mnt/d/secrets/migration-factory.env \
+  -f factory/runtime-profiles/hybrid-wsl-v1/compose.yaml \
+  -f factory/runtime-profiles/hybrid-wsl-v1/compose.knowledge-gpu.yaml \
+  --profile knowledge-retrieval up -d postgres knowledge-web
+```
+
+Open `http://127.0.0.1:8770`. The service is bound only to loopback, uses a fixed `restricted`
+classification ceiling for the owner-authorized local library, keeps the embedding model loaded
+between searches, and stores no raw query text in the retrieval audit. The container mounts the model
+cache but not the books or extraction workspace. Browser responses use no-store caching, a restrictive
+Content Security Policy, local-origin checks, bounded request and result sizes, and escaped DOM text.
+
+Stop the interface without deleting PostgreSQL data:
+
+```bash
+docker compose --env-file /mnt/d/secrets/migration-factory.env \
+  -f factory/runtime-profiles/hybrid-wsl-v1/compose.yaml \
+  -f factory/runtime-profiles/hybrid-wsl-v1/compose.knowledge-gpu.yaml \
+  --profile knowledge-retrieval stop knowledge-web
+```

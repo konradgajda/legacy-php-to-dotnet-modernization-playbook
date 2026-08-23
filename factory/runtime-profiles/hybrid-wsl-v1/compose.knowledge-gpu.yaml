@@ -7,3 +7,19 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+  knowledge-query:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  knowledge-web:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

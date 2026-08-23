@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
+from email.message import Message
 from pathlib import Path
 
 import yaml
@@ -238,6 +239,33 @@ class HybridRetrievalTests(unittest.TestCase):
         self.assertIn("knowledge_retrieval_evaluations", script)
         self.assertIn("USING hnsw", script)
         self.assertIn("to_tsvector('simple', chunk_text)", script)
+
+
+class KnowledgeWebTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.web = load_module("knowledge_web", SCRIPTS / "knowledge_web.py")
+
+    def handler_with_origin(self, origin: str | None):
+        handler = object.__new__(self.web.KnowledgeHandler)
+        headers = Message()
+        if origin is not None:
+            headers["Origin"] = origin
+        handler.headers = headers
+        return handler
+
+    def test_web_ui_allows_only_local_browser_origins(self) -> None:
+        self.assertTrue(self.handler_with_origin("http://127.0.0.1:8770").allowed_origin())
+        self.assertTrue(self.handler_with_origin("http://localhost:8770").allowed_origin())
+        self.assertFalse(self.handler_with_origin("https://malicious.example").allowed_origin())
+
+    def test_web_assets_exist_and_use_no_inline_script(self) -> None:
+        index = (SCRIPTS / "web/index.html").read_text(encoding="utf-8")
+
+        self.assertIn('src="/app.js"', index)
+        self.assertNotIn("<script>", index)
+        for filename, _ in self.web.ASSETS.values():
+            self.assertTrue((SCRIPTS / "web" / filename).is_file(), filename)
 
 
 if __name__ == "__main__":

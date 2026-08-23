@@ -1,0 +1,70 @@
+const form = document.querySelector('#search-form');
+const statusBox = document.querySelector('#status');
+const results = document.querySelector('#results');
+const template = document.querySelector('#result-template');
+
+const text = (node, value, fallback = '—') => { node.textContent = value ?? fallback; };
+
+async function health() {
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    const data = await response.json();
+    if (!response.ok) throw new Error('unavailable');
+    statusBox.textContent = `Baza gotowa · ${data.activeChunkSets} aktywnych zestawów`;
+    statusBox.className = 'status ready';
+  } catch {
+    statusBox.textContent = 'Baza chwilowo niedostępna';
+    statusBox.className = 'status error';
+  }
+}
+
+function render(rows) {
+  results.replaceChildren();
+  rows.forEach((row, index) => {
+    const card = template.content.cloneNode(true);
+    text(card.querySelector('.rank'), String(index + 1).padStart(2, '0'));
+    text(card.querySelector('.title'), row.title);
+    text(card.querySelector('.path'), (row.section_path || []).join('  ›  '), row.chapter || 'Brak ścieżki sekcji');
+    const passage = card.querySelector('.chunk-text');
+    if (row.chunk_text) text(passage, row.chunk_text); else passage.remove();
+    text(card.querySelector('.pdf-page'), row.pdf_page_start);
+    text(card.querySelector('.printed-page'), row.printed_page_start);
+    text(card.querySelector('.lexical'), row.lexical_rank);
+    text(card.querySelector('.vector'), row.vector_rank);
+    text(card.querySelector('.rrf'), Number(row.rrf_score).toFixed(5));
+    text(card.querySelector('.identity'), `${row.chunk_id}\nSHA-256 ${row.text_sha256}`);
+    results.append(card);
+  });
+}
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = form.querySelector('button');
+  button.disabled = true;
+  results.replaceChildren();
+  statusBox.textContent = 'Przeszukiwanie lokalnej biblioteki…';
+  statusBox.className = 'status working';
+  try {
+    const response = await fetch('/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: document.querySelector('#query').value,
+        limit: Number(document.querySelector('#limit').value),
+        metadataOnly: document.querySelector('#metadata-only').checked,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'search-failed');
+    render(data.results);
+    statusBox.textContent = data.count ? `Znaleziono ${data.count} fragmentów` : 'Brak wyników';
+    statusBox.className = 'status ready';
+  } catch {
+    statusBox.textContent = 'Wyszukiwanie nie powiodło się. Sprawdź stan kontenera.';
+    statusBox.className = 'status error';
+  } finally {
+    button.disabled = false;
+  }
+});
+
+health();

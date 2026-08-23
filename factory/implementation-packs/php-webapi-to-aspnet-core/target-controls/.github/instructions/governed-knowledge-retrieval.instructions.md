@@ -75,8 +75,11 @@ When the approved migration request declares the local knowledge index, use the 
 retrieval command rather than reading private chunk or embedding files directly:
 
 ```bash
-python3 factory/implementation-packs/knowledge-indexing-v1/scripts/knowledge_retrieval.py search \
-  '<bounded engineering question>' --model-revision '<approved immutable revision>' \
+docker compose --env-file /mnt/d/secrets/migration-factory.env \
+  -f factory/runtime-profiles/hybrid-wsl-v1/compose.yaml \
+  -f factory/runtime-profiles/hybrid-wsl-v1/compose.knowledge-gpu.yaml \
+  run --rm knowledge-query search '<bounded engineering question>' \
+  --model-revision '<approved immutable revision>' \
   --classification-ceiling '<request classification ceiling>'
 ```
 
