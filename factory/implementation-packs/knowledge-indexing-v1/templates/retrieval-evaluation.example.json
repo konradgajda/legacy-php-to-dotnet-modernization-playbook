@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "topK": 10,
+  "cases": [
+    {
+      "id": "synthetic-exact-concept",
+      "query": "How should a synthetic API preserve an observable error contract?",
+      "expectedSourceIds": ["book-synthetic-api-design-0123456789ab"],
+      "expectedChunkIds": []
+    }
+  ]
+}

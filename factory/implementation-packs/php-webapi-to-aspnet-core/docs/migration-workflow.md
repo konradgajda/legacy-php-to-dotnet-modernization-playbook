@@ -179,7 +179,18 @@ before the endpoint checkpoint is pushed.
 
 Persist the resulting reports under the slice and execute each promotion check through
 `record_evidence.py` so its command, exit code, versions, output, and artifact hashes are recorded.
-Update `quality-results.json`, `factory-metrics.json`, and `evidence/manifest.json`, then run
+Update `quality-results.json`, `factory-metrics.json`, and `evidence/manifest.json`. Record actual
+elapsed time, human effort, rework, defects detected before release, and escaped defects. A comparison
+baseline must identify its measurement method, reference, and comparable scope. When no defensible
+baseline exists, use `not-available`; do not estimate gain. Derive the gain fields and aggregate
+report with:
+
+```bash
+python3 scripts/learning_report.py migration/slices --update \
+  --output migration/learning-report.json
+```
+
+Then run
 `validate_slice.py <slice-directory> --phase complete`. The
 gate fails on unresolved required fields, missing evidence files, unapproved mismatches,
 unrestored write fixtures, failed build/tests/architecture, coverage or Sonar failures,
@@ -207,9 +218,12 @@ does not replace schema compatibility, reconciliation, backup, or restore eviden
 After release, turn recurring defects or review comments into a changed profile, template,
 validator, generator, or test. A retrospective note alone is not a factory improvement.
 
-Before closing the slice, save each confirmed or rejected root-cause hypothesis in `lessons.md`,
-including its searchable symptom/context signature, evidence, applicability limits, regression test,
-and earlier-detection rule. Future agents consult only reviewed lessons and validate them against the
+Before closing the slice, save confirmed and rejected root-cause reasoning in `lessons.md`. Store
+confirmed, searchable outcomes in `learning-records.json` with evidence, applicability, disposition,
+and verification. A confirmed lesson is closed only by a revalidated change to the earliest effective
+reusable control or a reviewed `local-only` decision. A mismatch requires at least one reviewed
+learning record. When no lesson is confirmed, record the reviewed reason in the closure instead of
+inventing one. Future agents consult reviewed lessons only as hypotheses and validate them against the
 new migration. Update a lesson when later evidence narrows, strengthens, or contradicts it.
 
 Keep triggering evidence in its authorized private repository. Publish only a newly written,

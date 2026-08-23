@@ -42,6 +42,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-vector.sql:ro
+      - ./postgres/migrations:/db-migrations:ro
     healthcheck:
       test: [CMD-SHELL, pg_isready -U migration_factory -d migration_factory]
       interval: 5s
@@ -99,6 +100,37 @@ services:
     cap_drop: [ALL]
     networks: [factory-control]
 
+  knowledge-worker:
+    profiles: [knowledge-index]
+    build:
+      context: ../../..
+      dockerfile: factory/implementation-packs/knowledge-indexing-v1/Dockerfile
+    restart: unless-stopped
+    user: ${FACTORY_UID:-1000}:${FACTORY_GID:-1000}
+    environment:
+      KNOWLEDGE_INPUT_ROOT: /knowledge-input
+      KNOWLEDGE_BOOKS_ROOT: /books
+      KNOWLEDGE_WORKSPACE_ROOT: /knowledge-workspace
+      KNOWLEDGE_RUNS_ROOT: /knowledge-runs
+      KNOWLEDGE_WORKER_TOKEN: ${KNOWLEDGE_WORKER_TOKEN:?set KNOWLEDGE_WORKER_TOKEN in .env}
+      KNOWLEDGE_WORKER_HOST: 0.0.0.0
+      KNOWLEDGE_WORKER_PORT: 8090
+      KNOWLEDGE_WORKER_PUBLIC_URL: http://knowledge-worker:8090
+      HF_HOME: /model-cache/huggingface
+    volumes:
+      - ${KNOWLEDGE_INPUT_DIR:?set KNOWLEDGE_INPUT_DIR in .env}:/knowledge-input:ro
+      - ${KNOWLEDGE_BOOKS_DIR:?set KNOWLEDGE_BOOKS_DIR in .env}:/books:ro
+      - ${KNOWLEDGE_WORKSPACE_DIR:?set KNOWLEDGE_WORKSPACE_DIR in .env}:/knowledge-workspace
+      - ${KNOWLEDGE_RUNS_DIR:?set KNOWLEDGE_RUNS_DIR in .env}:/knowledge-runs
+      - knowledge-model-cache:/model-cache
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [factory-control]
+
   ollama:
     image: ollama/ollama:0.32.14
     profiles: [local-model]
@@ -129,3 +161,4 @@ volumes:
   postgres-data:
   redis-data:
   ollama-data:
+  knowledge-model-cache:

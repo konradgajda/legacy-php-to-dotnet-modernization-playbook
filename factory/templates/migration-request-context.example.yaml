@@ -8,7 +8,7 @@ request:
   createdAt: "2026-01-15"
   implementationPack:
     id: php-webapi-to-aspnet-core
-    version: 1.3.0
+    version: 1.4.0
     inputFile: /workspace/example-orders/migration-input.json
 
 objective:

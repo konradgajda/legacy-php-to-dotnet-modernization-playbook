@@ -252,6 +252,20 @@ def validate_gate(gate: dict[str, Any], allowed_prefixes: list[str], errors: lis
     elif execution == "external-handoff":
         if not str(gate.get("ownerRole", "")).strip() or not str(gate.get("requestReference", "")).strip():
             errors.append(f"qualityGates.{gate_id}: external-handoff requires ownerRole and requestReference")
+    elif execution == "github-publish":
+        config = gate.get("github")
+        if not isinstance(config, dict):
+            errors.append(f"qualityGates.{gate_id}: github-publish requires a github object")
+            return
+        if not str(config.get("branch", "")).strip():
+            errors.append(f"qualityGates.{gate_id}: github.branch is required")
+        if not str(config.get("commitMessage", "")).strip():
+            errors.append(f"qualityGates.{gate_id}: github.commitMessage is required")
+        remote = config.get("remote", "origin")
+        if not isinstance(remote, str) or not remote.strip():
+            errors.append(f"qualityGates.{gate_id}: github.remote must be a non-empty string")
+        if gate.get("command") is not None:
+            errors.append(f"qualityGates.{gate_id}: github-publish must not define command")
     elif execution == "not-applicable":
         if required:
             errors.append(f"qualityGates.{gate_id}: a required gate cannot be not-applicable")

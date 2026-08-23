@@ -1,0 +1,129 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://local.example/schemas/factory-knowledge-repository-reference-v1.json",
+    "title": "Factory Knowledge Repository Reference",
+    "type": "object",
+    "required": [
+        "schemaVersion",
+        "referenceId",
+        "sourceId",
+        "chunkId",
+        "locator",
+        "url",
+        "provider",
+        "repositoryPath",
+        "discoveredAt",
+        "approval"
+    ],
+    "properties": {
+        "schemaVersion": {
+            "const": 1
+        },
+        "referenceId": {
+            "$ref": "#/$defs/id"
+        },
+        "sourceId": {
+            "$ref": "#/$defs/id"
+        },
+        "chunkId": {
+            "$ref": "#/$defs/id"
+        },
+        "locator": {
+            "$ref": "https://local.example/schemas/factory-knowledge-chunk-v1.json#/$defs/locator"
+        },
+        "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://"
+        },
+        "provider": {
+            "enum": [
+                "github",
+                "gitlab",
+                "bitbucket"
+            ]
+        },
+        "repositoryPath": {
+            "$ref": "#/$defs/nonEmptyString"
+        },
+        "referencedPath": {
+            "type": "string",
+            "pattern": "^/"
+        },
+        "discoveredAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "approval": {
+            "type": "object",
+            "required": [
+                "status",
+                "retrievalPolicy"
+            ],
+            "properties": {
+                "status": {
+                    "enum": [
+                        "pending",
+                        "approved",
+                        "rejected"
+                    ]
+                },
+                "retrievalPolicy": {
+                    "enum": [
+                        "none",
+                        "metadata-only",
+                        "clone-at-pinned-revision"
+                    ]
+                },
+                "reference": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
+        "resolved": {
+            "type": "object",
+            "required": [
+                "canonicalUrl",
+                "revision",
+                "licenseStatus",
+                "checkedAt"
+            ],
+            "properties": {
+                "canonicalUrl": {
+                    "type": "string",
+                    "format": "uri"
+                },
+                "revision": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "licenseStatus": {
+                    "enum": [
+                        "recognized",
+                        "missing",
+                        "ambiguous"
+                    ]
+                },
+                "licenseSpdx": {
+                    "type": "string"
+                },
+                "checkedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "nonEmptyString": {
+            "type": "string",
+            "minLength": 1
+        }
+    }
+}

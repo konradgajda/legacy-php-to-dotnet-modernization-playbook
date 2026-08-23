@@ -44,6 +44,30 @@ class PublicationSafetyTests(unittest.TestCase):
             self.assertEqual(1, len(violations))
             self.assertIn("Unix workstation path", violations[0])
 
+    def test_rejects_private_book_chunks_even_when_small_text(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifact = root / "knowledge-workspace" / "sources" / "book-private" / "chunks.jsonl"
+            artifact.parent.mkdir(parents=True)
+            artifact.write_text('{"text":"private book passage"}\n', encoding="utf-8")
+
+            violations = self.validator.find_violations(root, [])
+
+            self.assertEqual(1, len(violations))
+            self.assertIn("private book-derived knowledge artifact", violations[0])
+
+    def test_rejects_binary_embeddings_without_reading_them_as_text(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifact = root / "sources" / "book-private" / "embeddings.npz"
+            artifact.parent.mkdir(parents=True)
+            artifact.write_bytes(b"\x00\xffsynthetic")
+
+            violations = self.validator.find_violations(root, [])
+
+            self.assertEqual(1, len(violations))
+            self.assertIn("embeddings.npz", violations[0])
+
 
 if __name__ == "__main__":
     unittest.main()

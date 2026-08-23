@@ -47,10 +47,11 @@ pricing when `pricingFallback=stop`. The owner can override the preferred model 
 - Per-run immutable request copy, state, task routing, budgets, retries, and append-only audit events.
 - A validated private model catalog and deterministic preferred/cost/quality router with expiring
   promotion windows.
-- A worker CLI that executes only a named `local-command` quality gate read from a freshly validated
-  request. Callers cannot submit an arbitrary command.
-- pgvector availability without automatic source ingestion. Retrieval remains disabled until its
-  value and data-governance conditions are demonstrated.
+- A worker CLI that executes only a named gate from a freshly validated request:
+  `local-command` for deterministic checks and `github-publish` for controlled branch/commit/push
+  with optional draft PR creation via `gh`. Callers cannot submit an arbitrary command.
+- Governed pgvector ingestion and hybrid retrieval that remain disabled until a representative
+  evaluation passes and the candidate chunk sets are explicitly promoted.
 
 This is Stage 2, not yet Stage 3 overnight autonomy. Agent adapters, worktree lifecycle automation,
 independent review, and morning-report generation must pass a synthetic pilot before unattended
@@ -99,6 +100,52 @@ docker compose exec ollama ollama run "${FACTORY_LOCAL_MODEL}" "Reply with LOCAL
 The initial model download is large. Keep `OLLAMA_MAX_LOADED_MODELS=1` and do not run concurrent
 local generations on a 12 GB GPU. An embedding model and pgvector indexing are separate, optional
 changes requiring a retrieval evaluation and approved retention policy.
+
+## Governed Knowledge Index
+
+The PostgreSQL initialization creates provenance-aware `knowledge_sources`, `knowledge_chunks`,
+`knowledge_citations`, and `knowledge_repository_references` tables. A paged chunk records both the
+PDF page and printed page, plus its
+chapter, section path, and paragraph. Source and chunk hashes bind every citation to one exact
+edition and extraction. Existing PostgreSQL volumes do not rerun `init.sql`; apply the reviewed DDL
+as an explicit migration before enabling knowledge ingestion on an existing runtime.
+
+Keep completed manifests, extracted book text, embeddings, and citations in the authorized private
+workspace. Validate them before database ingestion:
+
+```bash
+python3 scripts/validate_knowledge_bundle.py \
+  --source /private/knowledge/source.yaml \
+  --chunks /private/knowledge/chunks.jsonl \
+  --repository-references /private/knowledge/repository-references.jsonl
+```
+
+Add `--citations /private/knowledge/citations.jsonl` after retrieval has produced citations.
+
+The public templates under `factory/templates/knowledge-*` are synthetic. Unknown processing rights
+prohibit embedding. Retrieval remains disabled until representative retrieval tests and the retention,
+classification, and model policies are approved.
+
+For repeatable local indexing, import `n8n/knowledge-indexing.workflow.json` and assign an HTTP
+Header Auth credential with `Authorization: Bearer <KNOWLEDGE_WORKER_TOKEN>` to both request nodes.
+Then start the optional `knowledge-index` profile. Only `knowledge-worker` receives the read-only
+books mount; n8n receives aggregate progress and never book content:
+
+```bash
+docker compose --profile knowledge-index up -d knowledge-worker n8n-main n8n-worker
+```
+
+The private `knowledge-indexing.yaml` uses container paths: `/books` for the source and
+`/knowledge-workspace` for output. Discovered repository references remain pending with retrieval
+disabled until license review, explicit approval, and an immutable revision are recorded.
+The base worker is CPU-compatible. Use `compose.knowledge-gpu.yaml` only after NVIDIA Container
+Toolkit is installed and a container-level `nvidia-smi` check succeeds.
+
+The additive retrieval migration is loaded automatically for a new PostgreSQL volume. Existing
+volumes must apply `postgres/migrations/001-hybrid-knowledge-retrieval.sql` through the
+implementation pack's `knowledge_retrieval.py initialize` command. It adds versioned chunk sets and
+embeddings, GIN full-text and HNSW vector indexes, source freshness policy, retrieval audit records,
+and a persisted evaluation gate; it does not rewrite existing chunks or private artifacts.
 
 ## Execution Plane Gate
 

@@ -1,0 +1,6 @@
+{
+    "id": "knowledge-indexing-v1",
+    "version": "0.1.0",
+    "status": "pilot",
+    "description": "Local-first incremental PDF knowledge indexing with provenance, quality classification, embeddings, and progress reporting."
+}

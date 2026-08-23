@@ -162,6 +162,12 @@ A defect report or retrospective note is not yet a factory lesson. Classify the 
 
 Version the changed asset, validate it against the triggering case, and decide whether in-flight slices require rechecking. A lesson is complete only when a reusable control changes or an explicit decision records why the finding is not generalizable.
 
+For executable PHP-to-ASP.NET slices, keep reviewed reasoning in `lessons.md` and the searchable
+status, context, root cause, disposition, asset change, and verification in
+`learning-records.json`. Do not promote correlations or unresolved hypotheses into reusable rules.
+At the beginning of a later slice, retrieved lessons are candidate hypotheses; current source and
+runtime evidence must confirm applicability.
+
 ## 13. Integrate and Optimize Periodically
 
 Parity-first delivery reduces immediate risk, but leaving all consolidation and optimization until the end creates another modernization project.

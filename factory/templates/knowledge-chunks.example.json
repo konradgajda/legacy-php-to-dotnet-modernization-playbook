@@ -1,0 +1,31 @@
+[
+    {
+        "schemaVersion": 1,
+        "chunkId": "synthetic-engineering-book-p10-paragraph2",
+        "sourceId": "synthetic-engineering-book",
+        "sourceContentSha256": "3fda7047d275534ff450d6a9cebdb1313dfbae59a2d84c3e37d6faaf733c2e2a",
+        "ordinal": 0,
+        "text": "Prefer explicit boundaries.",
+        "textSha256": "3960c48e8061a4c884634a128625ad030d86940fa0aa69ad3b0190d199bbfedc",
+        "tokenCount": 4,
+        "locator": {
+            "locationType": "paged",
+            "pdfPageStart": 12,
+            "pdfPageEnd": 12,
+            "printedPageStart": "10",
+            "printedPageEnd": "10",
+            "printedPageSource": "pdf-page-label",
+            "chapter": "Architecture",
+            "sectionPath": [
+                "Boundaries",
+                "Explicit dependencies"
+            ],
+            "paragraphStart": 2,
+            "paragraphEnd": 2
+        },
+        "embedding": {
+            "modelRef": "owner-approved-embedding-model",
+            "dimensions": 768
+        }
+    }
+]

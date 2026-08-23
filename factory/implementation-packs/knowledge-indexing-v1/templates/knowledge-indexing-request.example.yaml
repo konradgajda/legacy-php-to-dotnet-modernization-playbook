@@ -1,0 +1,33 @@
+schemaVersion: 1
+request:
+  id: local-books-index
+  ownerApprovalReference: owner-approved-local-indexing
+source:
+  rootPath: /absolute/private/path/to/books
+  includeExtensions: [.pdf]
+workspace:
+  rootPath: /absolute/private/path/to/knowledge-index
+rights:
+  status: owner-authorized
+  reference: owner-approved-local-indexing
+  allowEmbedding: true
+  allowDerivedNotes: true
+  allowQuotation: false
+governance:
+  classification: internal
+  processingPolicy: local-only
+  retentionDays: 365
+extraction:
+  minTextCharactersPerPage: 80
+  minimumTextPageRatio: 0.65
+  maxChunkCharacters: 3200
+  overlapParagraphs: 1
+embedding:
+  enabled: true
+  modelRef: BAAI/bge-m3
+  # Pin the reviewed immutable model revision for reproducible future runs.
+  modelRevision: 5617a9f61b028005a4858fdac845db406aefb181
+  batchSize: 8
+  device: auto
+reporting:
+  refreshSeconds: 5

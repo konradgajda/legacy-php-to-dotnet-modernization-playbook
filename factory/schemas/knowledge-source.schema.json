@@ -1,0 +1,252 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://local.example/schemas/factory-knowledge-source-v1.json",
+    "title": "Factory Knowledge Source",
+    "type": "object",
+    "required": [
+        "schemaVersion",
+        "source",
+        "provenance",
+        "rights",
+        "governance",
+        "ingestion"
+    ],
+    "properties": {
+        "schemaVersion": {
+            "const": 1
+        },
+        "source": {
+            "type": "object",
+            "required": [
+                "id",
+                "type",
+                "title",
+                "authors",
+                "language"
+            ],
+            "properties": {
+                "id": {
+                    "$ref": "#/$defs/id"
+                },
+                "type": {
+                    "enum": [
+                        "book",
+                        "article",
+                        "standard",
+                        "documentation",
+                        "paper",
+                        "other"
+                    ]
+                },
+                "title": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "authors": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "displayName"
+                        ],
+                        "properties": {
+                            "displayName": {
+                                "$ref": "#/$defs/nonEmptyString"
+                            },
+                            "givenName": {
+                                "type": "string"
+                            },
+                            "familyName": {
+                                "type": "string"
+                            },
+                            "orcid": {
+                                "type": "string",
+                                "pattern": "^https://orcid\\.org/[0-9X-]+$"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "edition": {
+                    "type": "string"
+                },
+                "isbn": {
+                    "type": "string"
+                },
+                "publisher": {
+                    "type": "string"
+                },
+                "publicationYear": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 9999
+                },
+                "language": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+                }
+            },
+            "additionalProperties": false
+        },
+        "provenance": {
+            "type": "object",
+            "required": [
+                "contentSha256",
+                "sourceRevision",
+                "acquiredAt",
+                "extractionMethod"
+            ],
+            "properties": {
+                "contentSha256": {
+                    "$ref": "#/$defs/sha256"
+                },
+                "sourceRevision": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "acquiredAt": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "extractionMethod": {
+                    "enum": [
+                        "native-text",
+                        "ocr",
+                        "publisher-export",
+                        "manual",
+                        "other"
+                    ]
+                },
+                "provenanceReference": {
+                    "$ref": "#/$defs/nonEmptyString"
+                }
+            },
+            "additionalProperties": false
+        },
+        "rights": {
+            "type": "object",
+            "required": [
+                "status",
+                "reference",
+                "allowEmbedding",
+                "allowDerivedNotes",
+                "allowQuotation"
+            ],
+            "properties": {
+                "status": {
+                    "enum": [
+                        "owner-authorized",
+                        "licensed",
+                        "public-domain",
+                        "permission-granted",
+                        "unknown"
+                    ]
+                },
+                "reference": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "allowEmbedding": {
+                    "type": "boolean"
+                },
+                "allowDerivedNotes": {
+                    "type": "boolean"
+                },
+                "allowQuotation": {
+                    "type": "boolean"
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "status": {
+                                "const": "unknown"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "allowEmbedding": {
+                                "const": false
+                            },
+                            "allowDerivedNotes": {
+                                "const": false
+                            },
+                            "allowQuotation": {
+                                "const": false
+                            }
+                        }
+                    }
+                }
+            ],
+            "additionalProperties": false
+        },
+        "governance": {
+            "type": "object",
+            "required": [
+                "classification",
+                "processingPolicy",
+                "retentionDays"
+            ],
+            "properties": {
+                "classification": {
+                    "enum": [
+                        "public",
+                        "internal",
+                        "confidential",
+                        "restricted"
+                    ]
+                },
+                "processingPolicy": {
+                    "enum": [
+                        "local-only",
+                        "metadata-only-cloud",
+                        "redacted-cloud",
+                        "approved-cloud"
+                    ]
+                },
+                "retentionDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3650
+                }
+            },
+            "additionalProperties": false
+        },
+        "ingestion": {
+            "type": "object",
+            "required": [
+                "chunkingStrategyId",
+                "embeddingModelRef",
+                "createdAt"
+            ],
+            "properties": {
+                "chunkingStrategyId": {
+                    "$ref": "#/$defs/id"
+                },
+                "embeddingModelRef": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "createdAt": {
+                    "type": "string",
+                    "format": "date-time"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "nonEmptyString": {
+            "type": "string",
+            "minLength": 1
+        },
+        "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+        }
+    }
+}

@@ -1,0 +1,210 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://local.example/schemas/factory-knowledge-citation-v1.json",
+    "title": "Factory Knowledge Citation",
+    "type": "object",
+    "required": [
+        "schemaVersion",
+        "citationId",
+        "sourceId",
+        "chunkId",
+        "sourceContentSha256",
+        "chunkTextSha256",
+        "sourceDisplay",
+        "locator",
+        "claim",
+        "reasonUsed",
+        "retrievedAt"
+    ],
+    "properties": {
+        "schemaVersion": {
+            "const": 1
+        },
+        "citationId": {
+            "$ref": "#/$defs/id"
+        },
+        "sourceId": {
+            "$ref": "#/$defs/id"
+        },
+        "chunkId": {
+            "$ref": "#/$defs/id"
+        },
+        "sourceContentSha256": {
+            "$ref": "#/$defs/sha256"
+        },
+        "chunkTextSha256": {
+            "$ref": "#/$defs/sha256"
+        },
+        "sourceDisplay": {
+            "type": "object",
+            "required": [
+                "authors",
+                "title"
+            ],
+            "properties": {
+                "authors": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/nonEmptyString"
+                    }
+                },
+                "title": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "edition": {
+                    "type": "string"
+                },
+                "publicationYear": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 9999
+                }
+            },
+            "additionalProperties": false
+        },
+        "locator": {
+            "$ref": "#/$defs/locator"
+        },
+        "claim": {
+            "$ref": "#/$defs/nonEmptyString"
+        },
+        "reasonUsed": {
+            "$ref": "#/$defs/nonEmptyString"
+        },
+        "shortQuote": {
+            "type": "string",
+            "maxLength": 1000
+        },
+        "retrievedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "primarySourceVerification": {
+            "type": "object",
+            "required": [
+                "required",
+                "status"
+            ],
+            "properties": {
+                "required": {
+                    "type": "boolean"
+                },
+                "status": {
+                    "enum": [
+                        "not-required",
+                        "pending",
+                        "verified",
+                        "conflict-found"
+                    ]
+                },
+                "reference": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "nonEmptyString": {
+            "type": "string",
+            "minLength": 1
+        },
+        "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+        },
+        "locator": {
+            "type": "object",
+            "required": [
+                "locationType"
+            ],
+            "properties": {
+                "locationType": {
+                    "enum": [
+                        "paged",
+                        "structural",
+                        "web"
+                    ]
+                },
+                "pdfPageStart": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "pdfPageEnd": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "printedPageStart": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "printedPageEnd": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "printedPageSource": {
+                    "enum": [
+                        "pdf-page-label",
+                        "text-detected",
+                        "manually-verified"
+                    ]
+                },
+                "chapter": {
+                    "type": "string"
+                },
+                "sectionPath": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/nonEmptyString"
+                    }
+                },
+                "paragraphStart": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "paragraphEnd": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "paragraphLabel": {
+                    "type": "string"
+                },
+                "characterStart": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "characterEnd": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "uriFragment": {
+                    "type": "string"
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "locationType": {
+                                "const": "paged"
+                            }
+                        }
+                    },
+                    "then": {
+                        "required": [
+                            "pdfPageStart",
+                            "printedPageStart",
+                            "printedPageSource",
+                            "paragraphStart"
+                        ]
+                    }
+                }
+            ],
+            "additionalProperties": false
+        }
+    }
+}

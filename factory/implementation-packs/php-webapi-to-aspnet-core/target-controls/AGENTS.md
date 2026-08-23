@@ -3,6 +3,8 @@
 Use `profiles/php-legacy-source-v1.yaml`, `docs/architecture.md`, and
 `docs/migration-workflow.md` to analyze the source and choose a target architecture. Treat
 `profiles/aspnet-core-ef-v1.yaml` as a reference candidate, not an automatic architecture.
+Apply `.github/instructions/senior-expert-engineering.instructions.md` whenever implementing,
+reviewing, refactoring, testing, or migrating production code.
 
 Before generating target implementation code, require a reviewed migration slice with:
 
@@ -56,10 +58,18 @@ write fixtures in `finally`. Run relevant harness cases throughout implementatio
 end.
 
 Create and update the endpoint specification, LLD, ADRs, evidence manifest, factory metrics,
-quality budget, and lesson record as the slice evolves. Produce promotion evidence with
-`record_evidence.py`; do not type final success values without command receipts. A lesson is
-complete only when it changes a reusable profile,
-template, validator, generator, harness, or explicit decision.
+quality budget, `lessons.md`, and `learning-records.json` as the slice evolves. Produce promotion
+evidence with `record_evidence.py`; do not type final success values without command receipts.
+Record actual elapsed time, human effort, rework, early defects, and escaped defects. Compare them
+only with an approved baseline covering comparable scope. When no defensible baseline exists, mark
+it unavailable and do not claim gain. Derive gain with `learning_report.py --update`; never hand-edit
+calculated gain fields.
+
+A confirmed lesson is complete only when it changes the earliest effective reusable extractor,
+schema, template, profile, golden solution, generator, test, validator, gate, or runbook and both the
+triggering case and regression suite pass. If the finding is genuinely project-local, record a
+reviewed `local-only` decision and applicability boundary. Search reviewed lessons as hypotheses at
+the start of later slices; do not treat retrieval as proof that the old root cause applies.
 
 An intentionally omitted capability is allowed only as an approved deferred-capability record
 with a reason, owner, target stage, review date, safeguards, monitoring, and acceptance criteria.
@@ -96,4 +106,3 @@ names, internal identifiers, domains, workstation paths, proprietary snippets, p
 data, logs, screenshots, or completed migration artifacts into it. Generalize lessons into newly
 written controls and synthetic examples, record their publication disposition, and run
 `python3 scripts/validate_publication.py .` with the private local/CI denylist before publication.
-

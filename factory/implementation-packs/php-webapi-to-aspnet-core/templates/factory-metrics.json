@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "sliceId": "TODO_REQUIRED",
   "requestContext": {
     "id": "TODO_REQUIRED",
@@ -17,6 +17,34 @@
   "rulesOverridden": null,
   "validatorFalsePositives": null,
   "escapedDefects": null,
+  "deliveryOutcome": {
+    "elapsedMinutes": null,
+    "humanEffortMinutes": null,
+    "reworkMinutes": null,
+    "defectsDetectedBeforeRelease": null
+  },
+  "comparisonBaseline": {
+    "status": "not-available",
+    "method": "not-available",
+    "reason": "TODO_REQUIRED",
+    "reference": "TODO_REQUIRED",
+    "comparableScope": "TODO_REQUIRED",
+    "elapsedMinutes": null,
+    "humanEffortMinutes": null,
+    "reworkMinutes": null,
+    "escapedDefects": null
+  },
+  "gain": {
+    "calculationVersion": 1,
+    "status": "not-computable",
+    "reason": "TODO_REQUIRED",
+    "elapsedMinutesSaved": null,
+    "elapsedGainPercent": null,
+    "humanEffortMinutesSaved": null,
+    "humanEffortGainPercent": null,
+    "reworkMinutesSaved": null,
+    "escapedDefectsReduction": null
+  },
   "autonomousRun": {
     "elapsedMinutes": null,
     "completedTasks": null,

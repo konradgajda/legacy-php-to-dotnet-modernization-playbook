@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from jsonschema import Draft202012Validator, FormatChecker
+
 
 REQUIRED_FILES = (
     "slice.md",
@@ -20,6 +22,7 @@ REQUIRED_FILES = (
     "observability-plan.md",
     "design-review.json",
     "lessons.md",
+    "learning-records.json",
     "scenarios.json",
     "quality-budget.json",
     "quality-results.json",
@@ -570,10 +573,86 @@ def validate_receipts(slice_directory: Path, manifest: dict[str, Any], errors: l
                     errors.append(f"{label} artifact hash does not match: {artifact_path}")
 
 
-def validate_factory_metrics(slice_directory: Path, errors: list[str]) -> None:
+def calculated_gain(metrics: dict[str, Any]) -> dict[str, Any] | None:
+    baseline = metrics.get("comparisonBaseline")
+    actual = metrics.get("deliveryOutcome")
+    if not isinstance(baseline, dict) or not isinstance(actual, dict):
+        return None
+    if baseline.get("status") != "comparable":
+        return None
+
+    def gain_percent(saved: float, baseline_value: float) -> float | None:
+        return None if baseline_value <= 0 else round((saved / baseline_value) * 100.0, 2)
+
+    elapsed_saved = baseline["elapsedMinutes"] - actual["elapsedMinutes"]
+    human_saved = baseline["humanEffortMinutes"] - actual["humanEffortMinutes"]
+    rework_saved = baseline["reworkMinutes"] - actual["reworkMinutes"]
+    return {
+        "calculationVersion": 1,
+        "status": "computed",
+        "reason": None,
+        "elapsedMinutesSaved": elapsed_saved,
+        "elapsedGainPercent": gain_percent(elapsed_saved, baseline["elapsedMinutes"]),
+        "humanEffortMinutesSaved": human_saved,
+        "humanEffortGainPercent": gain_percent(human_saved, baseline["humanEffortMinutes"]),
+        "reworkMinutesSaved": rework_saved,
+        "escapedDefectsReduction": baseline["escapedDefects"] - metrics["escapedDefects"],
+    }
+
+
+def validate_non_negative_fields(
+    value: Any, label: str, fields: tuple[str, ...], errors: list[str]
+) -> None:
+    if not isinstance(value, dict):
+        errors.append(f"{label} must be an object")
+        return
+    for field in fields:
+        number = require_number(value.get(field), f"{label}.{field}", errors)
+        if number < 0:
+            errors.append(f"{label}.{field} must not be negative")
+
+
+def validate_learning_records(
+    slice_directory: Path, metrics: dict[str, Any], errors: list[str]
+) -> None:
+    document = load_json(slice_directory / "learning-records.json", errors)
+    schema = load_json(
+        Path(__file__).resolve().parents[1] / "schemas/learning-records.schema.json", errors
+    )
+    if schema:
+        validator = Draft202012Validator(schema, format_checker=FormatChecker())
+        for error in sorted(validator.iter_errors(document), key=lambda item: list(item.path)):
+            location = ".".join(str(part) for part in error.path) or "root"
+            errors.append(f"learning-records.{location}: {error.message}")
+
+    if document.get("sliceId") != metrics.get("sliceId"):
+        errors.append("learning-records.sliceId must match factory-metrics.sliceId")
+    closure = document.get("closure")
+    if isinstance(closure, dict) and closure.get("reviewed") is not True:
+        errors.append("learning-records.closure.reviewed must be true")
+    records = document.get("records")
+    if isinstance(records, list):
+        identifiers = [item.get("id") for item in records if isinstance(item, dict)]
+        if len(identifiers) != len(set(identifiers)):
+            errors.append("learning record IDs must be unique")
+        if records and isinstance(closure, dict) and closure.get("noConfirmedLessonsReason") is not None:
+            errors.append(
+                "learning-records.closure.noConfirmedLessonsReason must be null when records exist"
+            )
+        if not records and isinstance(closure, dict):
+            reason = closure.get("noConfirmedLessonsReason")
+            if not isinstance(reason, str) or not reason.strip():
+                errors.append(
+                    "learning-records.closure.noConfirmedLessonsReason is required when no lessons exist"
+                )
+        if metrics.get("mismatchesFound", 0) > 0 and not records:
+            errors.append("mismatchesFound requires at least one reviewed learning record")
+
+
+def validate_factory_metrics(slice_directory: Path, errors: list[str]) -> dict[str, Any]:
     metrics = load_json(slice_directory / "factory-metrics.json", errors)
-    if metrics.get("schemaVersion") != 2:
-        errors.append("factory-metrics.schemaVersion must be 2")
+    if metrics.get("schemaVersion") != 3:
+        errors.append("factory-metrics.schemaVersion must be 3")
     design_review = load_json(slice_directory / "design-review.json", errors)
     expected_request = design_review.get("requestContext", {})
     request_context = metrics.get("requestContext")
@@ -604,6 +683,82 @@ def validate_factory_metrics(slice_directory: Path, errors: list[str]) -> None:
         value = require_number(metrics.get(name), f"factory-metrics.{name}", errors)
         if value < 0 or not value.is_integer():
             errors.append(f"factory-metrics.{name} must be a non-negative integer")
+
+    validate_non_negative_fields(
+        metrics.get("deliveryOutcome"),
+        "factory-metrics.deliveryOutcome",
+        ("elapsedMinutes", "humanEffortMinutes", "reworkMinutes", "defectsDetectedBeforeRelease"),
+        errors,
+    )
+    baseline = metrics.get("comparisonBaseline")
+    if not isinstance(baseline, dict):
+        errors.append("factory-metrics.comparisonBaseline must be an object")
+    else:
+        status = baseline.get("status")
+        if status not in {"comparable", "not-available"}:
+            errors.append(
+                "factory-metrics.comparisonBaseline.status must be comparable or not-available"
+            )
+        allowed_methods = {"manual-comparable", "historical-factory", "time-study", "not-available"}
+        if baseline.get("method") not in allowed_methods:
+            errors.append("factory-metrics.comparisonBaseline.method is invalid")
+        for field in ("reference", "comparableScope"):
+            if not isinstance(baseline.get(field), str) or not baseline[field].strip():
+                errors.append(f"factory-metrics.comparisonBaseline.{field} must be non-empty")
+        if status == "not-available":
+            if baseline.get("method") != "not-available":
+                errors.append(
+                    "factory-metrics.comparisonBaseline.method must be not-available when no baseline exists"
+                )
+            if not isinstance(baseline.get("reason"), str) or not baseline["reason"].strip():
+                errors.append(
+                    "factory-metrics.comparisonBaseline.reason is required when no baseline exists"
+                )
+            for field in ("elapsedMinutes", "humanEffortMinutes", "reworkMinutes", "escapedDefects"):
+                if baseline.get(field) is not None:
+                    errors.append(
+                        f"factory-metrics.comparisonBaseline.{field} must be null when no baseline exists"
+                    )
+        elif status == "comparable":
+            if baseline.get("method") == "not-available":
+                errors.append(
+                    "factory-metrics.comparisonBaseline.method must identify the baseline method"
+                )
+            validate_non_negative_fields(
+                baseline,
+                "factory-metrics.comparisonBaseline",
+                ("elapsedMinutes", "humanEffortMinutes", "reworkMinutes", "escapedDefects"),
+                errors,
+            )
+
+    gain = metrics.get("gain")
+    if not isinstance(gain, dict):
+        errors.append("factory-metrics.gain must be an object")
+    elif isinstance(baseline, dict) and baseline.get("status") == "not-available":
+        if gain.get("calculationVersion") != 1 or gain.get("status") != "not-computable":
+            errors.append("factory-metrics.gain must be not-computable without a baseline")
+        if not isinstance(gain.get("reason"), str) or not gain["reason"].strip():
+            errors.append("factory-metrics.gain.reason is required without a baseline")
+        for field in (
+            "elapsedMinutesSaved", "elapsedGainPercent", "humanEffortMinutesSaved",
+            "humanEffortGainPercent", "reworkMinutesSaved", "escapedDefectsReduction",
+        ):
+            if gain.get(field) is not None:
+                errors.append(f"factory-metrics.gain.{field} must be null without a baseline")
+    elif isinstance(baseline, dict) and baseline.get("status") == "comparable":
+        actual = metrics.get("deliveryOutcome")
+        numeric_fields = ("elapsedMinutes", "humanEffortMinutes", "reworkMinutes")
+        values_are_numeric = isinstance(actual, dict) and all(
+            isinstance(container.get(field), (int, float))
+            and not isinstance(container.get(field), bool)
+            for container in (baseline, actual)
+            for field in numeric_fields
+        ) and isinstance(baseline.get("escapedDefects"), (int, float))
+        expected = calculated_gain(metrics) if values_are_numeric else None
+        if expected is not None and gain != expected:
+            errors.append(
+                "factory-metrics.gain does not match measured baseline/outcome; run learning_report.py --update"
+            )
 
     autonomous_run = metrics.get("autonomousRun")
     if not isinstance(autonomous_run, dict):
@@ -668,6 +823,7 @@ def validate_factory_metrics(slice_directory: Path, errors: list[str]) -> None:
         "factory-metrics.autonomousRun.firstPassAccepted",
         errors,
     )
+    return metrics
 
 
 def validate_complete(slice_directory: Path, errors: list[str]) -> None:
@@ -702,7 +858,8 @@ def validate_complete(slice_directory: Path, errors: list[str]) -> None:
     validate_receipts(slice_directory, manifest, errors)
 
     validate_quality(slice_directory, errors)
-    validate_factory_metrics(slice_directory, errors)
+    metrics = validate_factory_metrics(slice_directory, errors)
+    validate_learning_records(slice_directory, metrics, errors)
 
 
 def main() -> int:

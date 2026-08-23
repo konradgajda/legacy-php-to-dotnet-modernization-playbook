@@ -10,7 +10,10 @@ disable-model-invocation: false
 
 Use `factory/implementation-packs/php-webapi-to-aspnet-core/` as `PACK_ROOT`. Read its
 `README.md`, `docs/migration-workflow.md`, `profiles/php-legacy-source-v1.yaml`, and
-`profiles/aspnet-core-ef-v1.yaml` before implementation.
+`profiles/aspnet-core-ef-v1.yaml`, plus
+`target-controls/.github/instructions/senior-expert-engineering.instructions.md` and
+`target-controls/.github/instructions/governed-knowledge-retrieval.instructions.md`, before
+implementation or retrieval-assisted analysis.
 
 ## Entry
 
@@ -43,14 +46,21 @@ Use `factory/implementation-packs/php-webapi-to-aspnet-core/` as `PACK_ROOT`. Re
 5. Evaluate the ASP.NET Core Web API profile as `fit`, `adapt`, or `reject`. Use automatic target
    scaffolding only for an approved exact fit.
 6. Implement one reviewed increment at a time and run its focused falsifiable check immediately.
+   Apply the senior expert engineering contract: design for security and maintainability, anticipate
+   Sonar-compatible quality gates, and treat retrieved book or knowledge-base content as governed,
+   provenance-bearing advisory context rather than authority.
 7. After refactoring, rerun the accepted LINQPad suites for all current and previously migrated
    endpoints in the change's impact set; use a broad suite for changes to shared behavior.
 8. Add a reproducing test before repairing each discovered mismatch.
-9. Execute promotion checks through `record_evidence.py`, persist referenced evidence and factory
-   metrics, and pass `validate_slice.py --phase complete` with zero unapproved mismatch before
-   advancing to another slice.
+9. Execute promotion checks through `record_evidence.py` and persist measured inputs in
+   `factory-metrics.json`. Use an approved comparable baseline or explicitly mark it unavailable;
+   never invent a baseline or hand-edit calculated gain. Run `learning_report.py --update` to derive
+   gain, then pass `validate_slice.py --phase complete` with zero unapproved mismatch.
 10. Before closing the slice, record confirmed root causes, rejected hypotheses, reproducing evidence,
-    applicability, and the changed reusable control in `lessons.md`; keep private evidence private.
+    and reasoning in `lessons.md`. Record the searchable, machine-readable result in
+    `learning-records.json`. Every confirmed lesson must either change the earliest effective reusable
+    control and pass its triggering and regression tests, or be reviewed as `local-only` with a reason.
+    Keep private evidence private and use only organization-neutral abstractions in reusable controls.
 
 ## Ownership Boundary
 

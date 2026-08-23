@@ -180,6 +180,110 @@ class FactoryJobTests(unittest.TestCase):
         self.assertIn("GENERIC_GATE_OK", result.stdout)
         self.assertEqual("build", receipt["gateId"])
 
+    def test_worker_executes_a_github_publish_gate_for_a_generic_job(self) -> None:
+        document = yaml.safe_load(WEBSITE_EXAMPLE.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            source = root / "source"
+            template = root / "template"
+            target = root / "target"
+            evidence = root / "evidence"
+            intake = root / "intake"
+            remote = root / "remote.git"
+            for path in (source, template, target, evidence, intake):
+                path.mkdir()
+            subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
+            subprocess.run(["git", "init", str(target)], check=True, capture_output=True)
+            subprocess.run(
+                ["git", "-C", str(target), "config", "user.email", "synthetic@example.invalid"],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(target), "config", "user.name", "Synthetic Test"], check=True
+            )
+            subprocess.run(["git", "-C", str(target), "remote", "add", "origin", str(remote)], check=True)
+            (target / "README.md").write_text("synthetic\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(target), "add", "README.md"], check=True)
+            subprocess.run(
+                ["git", "-C", str(target), "commit", "-m", "synthetic baseline"],
+                check=True,
+                capture_output=True,
+            )
+            revision = subprocess.run(
+                ["git", "-C", str(target), "rev-parse", "HEAD"],
+                text=True,
+                capture_output=True,
+                check=True,
+            ).stdout.strip()
+            worktree = root / "worktrees" / "run"
+            worktree.parent.mkdir()
+            subprocess.run(
+                ["git", "-C", str(target), "worktree", "add", "--detach", str(worktree)],
+                check=True,
+                capture_output=True,
+            )
+
+            paths = {"source-materials": source, "site-template": template, "target-site": target}
+            for workspace in document["workspaces"]:
+                workspace["transport"] = "local"
+                workspace.pop("hostAlias", None)
+                workspace["rootPath"] = str(paths[workspace["id"]])
+                if workspace["id"] == "target-site":
+                    workspace["startingRevision"] = revision
+            document["execution"]["allowedWritePaths"] = [str(worktree.parent), str(evidence)]
+            document["outputs"]["rootPath"] = str(evidence)
+            document["qualityGates"] = [
+                {
+                    "id": "publish-draft",
+                    "required": True,
+                    "execution": "github-publish",
+                    "github": {
+                        "remote": "origin",
+                        "branch": "factory/synthetic-publish",
+                        "commitMessage": "factory: synthetic publish",
+                        "createPullRequest": False,
+                    },
+                    "acceptanceCriteria": ["The synthetic publish branch is pushed."],
+                }
+            ]
+
+            (worktree / "CHANGELOG.md").write_text("synthetic publish\n", encoding="utf-8")
+            request = intake / "factory-job.yaml"
+            request.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+            (intake / "model-catalog.yaml").write_bytes(CATALOG_EXAMPLE.read_bytes())
+            receipts = evidence / "receipts"
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "factory/runtime-profiles/hybrid-wsl-v1/worker/factory_worker.py"),
+                    str(request),
+                    "publish-draft",
+                    "--playbook-root",
+                    str(ROOT),
+                    "--worktree",
+                    str(worktree),
+                    "--receipt-directory",
+                    str(receipts),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            receipt = json.loads((receipts / "publish-draft.json").read_text(encoding="utf-8"))
+            pushed_ref = subprocess.run(
+                ["git", "--git-dir", str(remote), "show-ref", "--verify", "refs/heads/factory/synthetic-publish"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        self.assertIn("GITHUB_PUBLISH_OK", result.stdout)
+        self.assertEqual("publish-draft", receipt["gateId"])
+        self.assertTrue(receipt["githubPublish"]["pushed"])
+        self.assertEqual(0, pushed_ref.returncode, pushed_ref.stdout + pushed_ref.stderr)
+
 
 class ModelRoutingTests(unittest.TestCase):
     @classmethod

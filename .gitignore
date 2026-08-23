@@ -40,6 +40,15 @@ ScaffoldingReadMe.txt
 .env
 .publication-denylist.local
 
+# Private governed-knowledge artifacts. Keep book-derived text, vectors, and
+# completed source manifests outside this public repository.
+**/knowledge-workspace/
+**/sources/*/chunks.jsonl
+**/sources/*/embeddings.npz
+**/sources/*/embedding-manifest.json
+**/sources/*/repository-references.jsonl
+**/sources/*/source.yaml
+
 # Others
 ~$*
 *~

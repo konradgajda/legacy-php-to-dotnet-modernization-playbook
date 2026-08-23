@@ -1,0 +1,170 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://local.example/schemas/factory-knowledge-chunk-v1.json",
+    "title": "Factory Knowledge Chunk",
+    "type": "object",
+    "required": [
+        "schemaVersion",
+        "chunkId",
+        "sourceId",
+        "sourceContentSha256",
+        "ordinal",
+        "text",
+        "textSha256",
+        "locator"
+    ],
+    "properties": {
+        "schemaVersion": {
+            "const": 1
+        },
+        "chunkId": {
+            "$ref": "#/$defs/id"
+        },
+        "sourceId": {
+            "$ref": "#/$defs/id"
+        },
+        "sourceContentSha256": {
+            "$ref": "#/$defs/sha256"
+        },
+        "ordinal": {
+            "type": "integer",
+            "minimum": 0
+        },
+        "text": {
+            "$ref": "#/$defs/nonEmptyString"
+        },
+        "textSha256": {
+            "$ref": "#/$defs/sha256"
+        },
+        "tokenCount": {
+            "type": "integer",
+            "minimum": 1
+        },
+        "locator": {
+            "$ref": "#/$defs/locator"
+        },
+        "embedding": {
+            "type": "object",
+            "required": [
+                "modelRef",
+                "dimensions"
+            ],
+            "properties": {
+                "modelRef": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "dimensions": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "vectorSha256": {
+                    "$ref": "#/$defs/sha256"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "nonEmptyString": {
+            "type": "string",
+            "minLength": 1
+        },
+        "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+        },
+        "locator": {
+            "type": "object",
+            "required": [
+                "locationType"
+            ],
+            "properties": {
+                "locationType": {
+                    "enum": [
+                        "paged",
+                        "structural",
+                        "web"
+                    ]
+                },
+                "pdfPageStart": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "pdfPageEnd": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "printedPageStart": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "printedPageEnd": {
+                    "$ref": "#/$defs/nonEmptyString"
+                },
+                "printedPageSource": {
+                    "enum": [
+                        "pdf-page-label",
+                        "text-detected",
+                        "manually-verified",
+                        "unresolved"
+                    ]
+                },
+                "chapter": {
+                    "type": "string"
+                },
+                "sectionPath": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/nonEmptyString"
+                    }
+                },
+                "paragraphStart": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "paragraphEnd": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "paragraphLabel": {
+                    "type": "string"
+                },
+                "characterStart": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "characterEnd": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "uriFragment": {
+                    "type": "string"
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "locationType": {
+                                "const": "paged"
+                            }
+                        }
+                    },
+                    "then": {
+                        "required": [
+                            "pdfPageStart",
+                            "printedPageStart",
+                            "printedPageSource",
+                            "paragraphStart"
+                        ]
+                    }
+                }
+            ],
+            "additionalProperties": false
+        }
+    }
+}

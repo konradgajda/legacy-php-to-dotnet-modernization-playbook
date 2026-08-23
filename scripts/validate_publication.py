@@ -23,6 +23,12 @@ EXCLUDED_DIRECTORIES = {
 }
 EXCLUDED_FILES = {".publication-denylist.local"}
 MAX_FILE_BYTES = 2_000_000
+PRIVATE_KNOWLEDGE_FILENAMES = {
+    "chunks.jsonl",
+    "embedding-manifest.json",
+    "embeddings.npz",
+    "repository-references.jsonl",
+}
 
 BUILT_IN_RULES: tuple[tuple[str, Pattern[str]], ...] = (
     ("Unix workstation path", re.compile(r"/(?:home|Users)/[^/\s]+/")),
@@ -77,8 +83,23 @@ def iter_text_files(root: Path):
             continue
 
 
-def find_violations(root: Path, deny_terms: list[str]) -> list[str]:
+def find_private_knowledge_artifacts(root: Path) -> list[str]:
     violations: list[str] = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        relative = path.relative_to(root)
+        if any(part in EXCLUDED_DIRECTORIES for part in relative.parts):
+            continue
+        is_generated_artifact = path.name in PRIVATE_KNOWLEDGE_FILENAMES
+        is_completed_source_manifest = path.name == "source.yaml" and path.parent.parent.name == "sources"
+        if is_generated_artifact or is_completed_source_manifest:
+            violations.append(f"{relative}: private book-derived knowledge artifact")
+    return violations
+
+
+def find_violations(root: Path, deny_terms: list[str]) -> list[str]:
+    violations = find_private_knowledge_artifacts(root)
     deny_patterns = [(term, re.compile(re.escape(term), re.IGNORECASE)) for term in deny_terms]
     for path, text in iter_text_files(root):
         relative = path.relative_to(root)

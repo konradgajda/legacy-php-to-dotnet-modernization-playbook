@@ -1,5 +1,9 @@
 # Lesson Record: TODO_REQUIRED
 
+`learning-records.json` is the machine-readable source for lesson status, applicability, changed
+control, and verification. Use this document for reviewed reasoning, competing hypotheses, and
+organization-neutral explanation. Keep lesson IDs identical in both files.
+
 - Slice/evidence IDs: TODO_REQUIRED
 - Date: TODO_REQUIRED
 - Owner: TODO_REQUIRED

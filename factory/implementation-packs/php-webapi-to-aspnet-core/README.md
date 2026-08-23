@@ -108,6 +108,7 @@ profile or control upgrade, and record adoption or an approved deferral for in-f
 | `scripts/validate_slice.py` | Scaffold, design, and completion evidence gates |
 | `scripts/validate_architecture.py` | ASP.NET Core dependency and anti-pattern checks |
 | `scripts/record_evidence.py` | Executes checks and records versioned, hash-verified receipts |
+| `scripts/learning_report.py` | Calculates defensible baseline-relative gain and aggregates reviewed lessons |
 | `target-controls/` | Instructions, agent, skill, and parity assets copied into generated targets |
 
 ## Delivery Ownership

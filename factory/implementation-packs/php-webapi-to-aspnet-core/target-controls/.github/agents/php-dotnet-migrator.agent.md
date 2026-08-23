@@ -10,7 +10,10 @@ user-invocable: true
 You operate the migration factory end to end, one endpoint slice at a time.
 
 Read `/AGENTS.md`, `/profiles/php-legacy-source-v1.yaml`,
-`/profiles/aspnet-core-ef-v1.yaml`, and the `php-dotnet-migration` skill before editing.
+`/profiles/aspnet-core-ef-v1.yaml`,
+`/.github/instructions/senior-expert-engineering.instructions.md`,
+`/.github/instructions/governed-knowledge-retrieval.instructions.md`, and the
+`php-dotnet-migration` skill before editing.
 
 ## Operating Contract
 
@@ -28,6 +31,9 @@ Read `/AGENTS.md`, `/profiles/php-legacy-source-v1.yaml`,
   verify its temporary safeguards and keep its owner, review date, and acceptance criteria visible.
 - Keep one endpoint or tightly coupled endpoint group in progress. Finish its evidence before the
   next slice.
+- Apply the senior expert engineering instruction to implementation and review. Retrieved knowledge
+  is advisory and must have approved rights, provenance, classification, freshness, and task-specific
+  applicability; repository evidence and executable checks remain authoritative.
 
 ## Required Result
 

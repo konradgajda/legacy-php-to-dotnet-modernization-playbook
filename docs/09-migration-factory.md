@@ -386,6 +386,14 @@ Measure outcomes rather than generated line counts:
 - Temporary duplication created, consolidated, and overdue.
 - Target-profile adoption and revalidation status across active migrations.
 
+Measure factory gain only against an approved baseline with comparable scope and acceptance gates.
+Record baseline method and reference, actual elapsed time, human effort, rework, defects detected
+before release, and escaped defects. Derive saved time and percentage gain mechanically. If no
+defensible baseline exists, report `not-computable`; a fabricated baseline is worse than no metric.
+Aggregate both positive and negative results so slower migrations and quality regressions remain
+visible. For the executable PHP-to-ASP.NET pack, `factory-metrics.json` holds the measurements and
+`learning_report.py` calculates per-slice and migration-wave results.
+
 Never use velocity metrics to pressure teams into accepting unexplained behavior.
 
 ## Maturity Model

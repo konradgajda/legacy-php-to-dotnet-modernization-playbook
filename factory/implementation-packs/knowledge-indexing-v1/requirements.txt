@@ -1,0 +1,6 @@
+PyMuPDF==1.26.4
+PyYAML==6.0.2
+numpy==2.2.6
+torch==2.7.1
+sentence-transformers==5.1.0
+psycopg[binary]==3.2.9

@@ -55,14 +55,17 @@ legacy evidence, compare alternatives, and obtain design approval before target 
 16. Classify differences as match, approved delta with decision ID, or mismatch. Never classify a
     mismatch as framework noise without a case-specific approved decision.
 17. Add a reproducing test, repair each mismatch, and repeat until no unapproved mismatch remains.
-18. Run promotion checks through `record_evidence.py`, persist all reports and factory metrics
-    referenced by the evidence manifest, and run
+18. Run promotion checks through `record_evidence.py`, persist all reports and measured factory
+    metrics referenced by the evidence manifest, and run `learning_report.py --update` to derive
+    gain from an approved comparable baseline. Mark an unavailable baseline honestly; never estimate
+    or hand-edit calculated gain. Then run
     `validate_slice.py <slice-directory> --phase complete`.
 19. Update slice status. Move to the next endpoint only after completion validation passes.
-20. Complete `lessons.md` with confirmed root causes, rejected hypotheses, reproducing evidence,
-    applicability, and the changed reusable control. Keep source evidence private, generalize reusable
-    lessons without organization identifiers, and run `validate_publication.py` with the private
-    denylist before publishing factory changes.
+20. Complete `lessons.md` with confirmed root causes, rejected hypotheses, and reasoning. Record the
+    searchable result in `learning-records.json`. Each confirmed lesson changes and revalidates the
+    earliest effective reusable control or records a reviewed `local-only` decision. Keep source
+    evidence private, generalize reusable lessons without organization identifiers, and run
+    `validate_publication.py` with the private denylist before publishing factory changes.
 
 ## Implementation Controls
 

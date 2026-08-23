@@ -1,0 +1,244 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS = ROOT / "factory/implementation-packs/knowledge-indexing-v1/scripts"
+
+
+def load_module(name: str, path: Path):
+    scripts = str(SCRIPTS)
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class RepositoryReferenceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.factory = load_module("knowledge_factory", SCRIPTS / "knowledge_factory.py")
+
+    def test_detects_https_repositories_with_provenance_and_pending_policy(self) -> None:
+        locator = {
+            "locationType": "paged",
+            "pdfPageStart": 12,
+            "printedPageStart": "7",
+            "printedPageSource": "pdf-page-label",
+            "paragraphStart": 3,
+        }
+        chunks = [
+            {
+                "sourceId": "book-example-123",
+                "chunkId": "chunk-example-123",
+                "locator": locator,
+                "text": (
+                    "See https://github.com/Example/Useful-Code.git/tree/main. "
+                    "Mirror: https://bitbucket.org/Example/Useful-Code/src/main?token=secret."
+                ),
+            }
+        ]
+
+        references = self.factory.repository_references(chunks)
+
+        self.assertEqual(2, len(references))
+        self.assertEqual({"github", "bitbucket"}, {item["provider"] for item in references})
+        self.assertTrue(all(item["locator"] == locator for item in references))
+        self.assertTrue(all(item["approval"] == {"status": "pending", "retrievalPolicy": "none"} for item in references))
+        self.assertEqual("Example/Useful-Code", references[0]["repositoryPath"])
+        self.assertEqual("https://github.com/Example/Useful-Code", references[0]["url"])
+        self.assertEqual("/tree/main", references[0]["referencedPath"])
+        self.assertNotIn("token", json.dumps(references))
+
+    def test_ignores_non_https_links_and_deduplicates_same_chunk_url(self) -> None:
+        chunks = [
+            {
+                "sourceId": "book-example-123",
+                "chunkId": "chunk-example-123",
+                "locator": {"locationType": "structural"},
+                "text": (
+                    "Unsafe http://github.com/example/project and "
+                    "safe https://gitlab.com/example/project repeated "
+                    "https://gitlab.com/example/project."
+                ),
+            }
+        ]
+
+        references = self.factory.repository_references(chunks)
+
+        self.assertEqual(1, len(references))
+        self.assertEqual("https://gitlab.com/example/project", references[0]["url"])
+
+
+class KnowledgeRequestTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.factory = load_module("knowledge_factory", SCRIPTS / "knowledge_factory.py")
+
+    def test_rejects_unsupported_governance_classification_before_indexing(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            books = root / "books"
+            workspace = root / "workspace"
+            books.mkdir()
+            request = {
+                "request": {"id": "test-index", "ownerApprovalReference": "test-approval"},
+                "source": {"rootPath": str(books)},
+                "workspace": {"rootPath": str(workspace)},
+                "rights": {
+                    "status": "owner-authorized",
+                    "reference": "test-approval",
+                    "allowEmbedding": True,
+                    "allowDerivedNotes": True,
+                    "allowQuotation": False,
+                },
+                "governance": {
+                    "classification": "private",
+                    "processingPolicy": "local-only",
+                    "retentionDays": 1,
+                },
+                "extraction": {},
+                "embedding": {"modelRef": "synthetic-model"},
+                "reporting": {},
+            }
+            path = root / "request.yaml"
+            path.write_text(yaml.safe_dump(request), encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "governance.classification"):
+                self.factory.load_request(path)
+
+
+class KnowledgeWorkerBoundaryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        load_module("knowledge_factory", SCRIPTS / "knowledge_factory.py")
+        cls.worker = load_module("knowledge_worker", SCRIPTS / "knowledge_worker.py")
+
+    def make_store(self, root: Path):
+        input_root = root / "input"
+        books_root = root / "books"
+        workspace_root = root / "workspace"
+        runs_root = root / "runs"
+        for directory in (input_root, books_root, workspace_root):
+            directory.mkdir()
+        return self.worker.KnowledgeRunStore(
+            input_root,
+            books_root,
+            workspace_root,
+            runs_root,
+            "http://knowledge-worker:8090",
+        )
+
+    def test_rejects_request_path_traversal(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = self.make_store(root)
+            (root / "outside.yaml").write_text("synthetic\n", encoding="utf-8")
+
+            with self.assertRaises(self.worker.WorkerError):
+                store.request_path("../outside.yaml")
+
+    def test_rejects_source_and_workspace_outside_configured_mounts(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = self.make_store(root)
+            outside = root / "outside"
+            outside.mkdir()
+
+            with self.assertRaisesRegex(self.worker.WorkerError, "source.rootPath"):
+                store.validate_request_paths(
+                    {"_sourceRoot": str(outside), "_workspaceRoot": str(store.workspace_root)}
+                )
+            with self.assertRaisesRegex(self.worker.WorkerError, "workspace.rootPath"):
+                store.validate_request_paths(
+                    {"_sourceRoot": str(store.books_root), "_workspaceRoot": str(outside)}
+                )
+
+    def test_public_status_does_not_disclose_private_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = self.make_store(root)
+            private_workspace = store.workspace_root / "index"
+            private_workspace.mkdir()
+            (private_workspace / "progress.json").write_text(
+                json.dumps(
+                    {
+                        "stage": "embedding",
+                        "overallPercent": 73.5,
+                        "counts": {"books": 36, "repositoryReferences": 12},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            state = {
+                "runId": "local-books-index--0123456789ab",
+                "status": "succeeded",
+                "exitCode": 0,
+                "workspacePath": str(private_workspace),
+                "startedAt": "2025-01-01T00:00:00+00:00",
+                "updatedAt": "2025-01-01T01:00:00+00:00",
+            }
+
+            status = store.public_status(state)
+
+            self.assertEqual(73.5, status["overallPercent"])
+            self.assertNotIn(str(root), json.dumps(status))
+
+
+class HybridRetrievalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.retrieval = load_module("knowledge_retrieval", SCRIPTS / "knowledge_retrieval.py")
+
+    def test_rrf_rewards_chunks_found_by_both_retrievers(self) -> None:
+        ranked = self.retrieval.rrf_rank(
+            ["lexical-only", "both", "later"],
+            ["vector-only", "both", "other"],
+        )
+
+        self.assertEqual("both", ranked[0].chunk_id)
+        self.assertEqual(2, ranked[0].lexical_rank)
+        self.assertEqual(2, ranked[0].vector_rank)
+
+    def test_rrf_is_deterministic_for_equal_scores(self) -> None:
+        ranked = self.retrieval.rrf_rank(["z"], ["a"])
+
+        self.assertEqual(["a", "z"], [item.chunk_id for item in ranked])
+
+    def test_lexical_query_uses_bounded_safe_or_terms(self) -> None:
+        query = self.retrieval.lexical_query("API migration, API errors + C# transactions!")
+
+        self.assertEqual("api OR migration OR errors OR c# OR transactions", query)
+
+    def test_versioned_ids_change_without_replacing_chunks(self) -> None:
+        first = self.retrieval.chunk_set_id("book-one", "a" * 64, "strategy-v1")
+        second = self.retrieval.chunk_set_id("book-one", "a" * 64, "strategy-v2")
+        old_model = self.retrieval.model_key("model", "revision-one", 1024)
+        new_model = self.retrieval.model_key("model", "revision-two", 1024)
+
+        self.assertNotEqual(first, second)
+        self.assertNotEqual(old_model, new_model)
+
+    def test_schema_requires_evaluation_before_active_promotion(self) -> None:
+        script = (ROOT / "factory/runtime-profiles/hybrid-wsl-v1/postgres/migrations/001-hybrid-knowledge-retrieval.sql").read_text(encoding="utf-8")
+
+        self.assertIn("knowledge_retrieval_evaluations", script)
+        self.assertIn("USING hnsw", script)
+        self.assertIn("to_tsvector('simple', chunk_text)", script)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,41 @@
+[
+    {
+        "schemaVersion": 1,
+        "citationId": "cite-explicit-boundaries",
+        "sourceId": "synthetic-engineering-book",
+        "chunkId": "synthetic-engineering-book-p10-paragraph2",
+        "sourceContentSha256": "3fda7047d275534ff450d6a9cebdb1313dfbae59a2d84c3e37d6faaf733c2e2a",
+        "chunkTextSha256": "3960c48e8061a4c884634a128625ad030d86940fa0aa69ad3b0190d199bbfedc",
+        "sourceDisplay": {
+            "authors": [
+                "Ada Example"
+            ],
+            "title": "Synthetic Engineering Practices",
+            "edition": "First synthetic edition",
+            "publicationYear": 2030
+        },
+        "locator": {
+            "locationType": "paged",
+            "pdfPageStart": 12,
+            "pdfPageEnd": 12,
+            "printedPageStart": "10",
+            "printedPageEnd": "10",
+            "printedPageSource": "pdf-page-label",
+            "chapter": "Architecture",
+            "sectionPath": [
+                "Boundaries",
+                "Explicit dependencies"
+            ],
+            "paragraphStart": 2,
+            "paragraphEnd": 2
+        },
+        "claim": "The implementation should preserve explicit architectural boundaries.",
+        "reasonUsed": "The passage supports the dependency-boundary decision in the current design.",
+        "shortQuote": "Prefer explicit boundaries.",
+        "retrievedAt": "2030-01-05T09:00:00Z",
+        "primarySourceVerification": {
+            "required": false,
+            "status": "not-required"
+        }
+    }
+]

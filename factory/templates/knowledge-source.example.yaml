@@ -1,0 +1,34 @@
+schemaVersion: 1
+source:
+  id: synthetic-engineering-book
+  type: book
+  title: Synthetic Engineering Practices
+  authors:
+    - displayName: Ada Example
+      givenName: Ada
+      familyName: Example
+  edition: First synthetic edition
+  isbn: 000-0-00-000000-0
+  publisher: Example Press
+  publicationYear: 2030
+  language: en
+provenance:
+  contentSha256: 3fda7047d275534ff450d6a9cebdb1313dfbae59a2d84c3e37d6faaf733c2e2a
+  sourceRevision: synthetic-book-v1
+  acquiredAt: "2030-01-05T08:00:00Z"
+  extractionMethod: native-text
+  provenanceReference: approvals/synthetic-source.md
+rights:
+  status: owner-authorized
+  reference: approvals/synthetic-source.md
+  allowEmbedding: true
+  allowDerivedNotes: true
+  allowQuotation: true
+governance:
+  classification: internal
+  processingPolicy: local-only
+  retentionDays: 30
+ingestion:
+  chunkingStrategyId: paragraph-preserving-v1
+  embeddingModelRef: owner-approved-embedding-model
+  createdAt: "2030-01-05T08:10:00Z"

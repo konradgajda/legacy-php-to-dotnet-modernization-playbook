@@ -236,6 +236,7 @@ def managed_factory_files(target: Path) -> dict[Path, Path]:
 
     for source_directory, destination_directory in (
         (TARGET_CONTROLS_ROOT / ".github/agents", target / ".github/agents"),
+        (TARGET_CONTROLS_ROOT / ".github/instructions", target / ".github/instructions"),
         (TARGET_CONTROLS_ROOT / ".github/skills", target / ".github/skills"),
     ):
         if source_directory.is_dir():
@@ -439,6 +440,14 @@ def new_slice(input_path: Path, slice_id: str, method: str, route: str, capabili
     lesson_text = (FACTORY_ROOT / "templates/lesson-learned.md").read_text(encoding="utf-8")
     lesson_text = lesson_text.replace("TODO_REQUIRED", slice_id, 1)
     (slice_directory / "lessons.md").write_text(lesson_text, encoding="utf-8")
+
+    learning_records = json.loads(
+        (FACTORY_ROOT / "templates/learning-records.json").read_text(encoding="utf-8")
+    )
+    learning_records["sliceId"] = slice_id
+    (slice_directory / "learning-records.json").write_text(
+        json.dumps(learning_records, indent=2) + "\n", encoding="utf-8"
+    )
 
     scenario_template = json.loads(
         (FACTORY_ROOT / "templates/scenario-catalog.json").read_text(encoding="utf-8")
