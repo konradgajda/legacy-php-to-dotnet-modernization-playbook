@@ -21,6 +21,12 @@
         <textarea id="query" name="query" rows="3" maxlength="1000" required
           placeholder="Np. Jak zachować kompatybilność kontraktu API podczas migracji?"></textarea>
         <div class="controls">
+          <label>Tryb
+            <select id="mode" name="mode">
+              <option value="answer" selected>Zapytaj bibliotekę</option>
+              <option value="search">Znajdź fragmenty</option>
+            </select>
+          </label>
           <label>Liczba wyników
             <select id="limit" name="limit">
               <option>5</option><option selected>8</option><option>10</option><option>15</option><option>20</option>
@@ -49,6 +55,19 @@
         <div><dt>RRF</dt><dd class="rrf"></dd></div>
       </dl>
       <details><summary>Identyfikator i hash</summary><code class="identity"></code></details>
+    </article>
+  </template>
+  <template id="answer-template">
+    <article class="answer-card">
+      <div class="answer-badge">ODPOWIEDŹ DORADCZA · MODEL LOKALNY</div>
+      <h2>Synteza</h2><p class="answer-summary"></p>
+      <section><h3>Kierunki z biblioteki</h3><div class="directions"></div></section>
+      <section><h3>Hipotezy do sprawdzenia</h3><div class="hypotheses"></div></section>
+      <section><h3>Aktualna weryfikacja</h3><div class="verification"></div></section>
+      <section><h3>Dowody wymagane w projekcie</h3><ul class="project-checks"></ul></section>
+      <section><h3>Ograniczenia</h3><ul class="limitations"></ul></section>
+      <section><h3>Źródła lokalne</h3><div class="citations"></div></section>
+      <p class="cloud-boundary"></p>
     </article>
   </template>
   <script src="/app.js" defer></script>

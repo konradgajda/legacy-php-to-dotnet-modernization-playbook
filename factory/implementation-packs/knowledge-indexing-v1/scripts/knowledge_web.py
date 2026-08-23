@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from knowledge_answer import answer_question
 from knowledge_retrieval import RetrievalError, connect, search
 
 
@@ -105,7 +106,8 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
         return parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost"}
 
     def do_POST(self) -> None:
-        if urlsplit(self.path).path != "/api/search":
+        path = urlsplit(self.path).path
+        if path not in {"/api/search", "/api/answer"}:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "not-found"})
             return
         if not self.allowed_origin():
@@ -136,20 +138,24 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
         try:
             settings = configuration()
             with SEARCH_LOCK:
-                rows = search(
-                    None,
-                    query,
-                    settings["model_ref"],
-                    settings["model_revision"],
-                    settings["dimensions"],
-                    settings["classification_ceiling"],
-                    limit,
-                    max(40, limit * 4),
-                    settings["device"],
-                    False,
-                    include_text=not metadata_only,
-                )
-            self.send_json(HTTPStatus.OK, {"results": rows, "count": len(rows)})
+                if path == "/api/answer":
+                    value = answer_question(query, settings, min(limit, 10))
+                else:
+                    rows = search(
+                        None,
+                        query,
+                        settings["model_ref"],
+                        settings["model_revision"],
+                        settings["dimensions"],
+                        settings["classification_ceiling"],
+                        limit,
+                        max(40, limit * 4),
+                        settings["device"],
+                        False,
+                        include_text=not metadata_only,
+                    )
+                    value = {"results": rows, "count": len(rows)}
+            self.send_json(HTTPStatus.OK, value)
         except Exception as error:
             self.log_error("search failed: %s", type(error).__name__)
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "search-failed"})
@@ -160,6 +166,11 @@ def main() -> None:
     host = os.environ.get("KNOWLEDGE_WEB_HOST", "0.0.0.0")
     port = int(os.environ.get("KNOWLEDGE_WEB_PORT", "8770"))
     server = ThreadingHTTPServer((host, port), KnowledgeHandler)
+    internal_host = os.environ.get("KNOWLEDGE_WEB_INTERNAL_HOST", "").strip()
+    if internal_host:
+        internal_port = int(os.environ.get("KNOWLEDGE_WEB_INTERNAL_PORT", "8771"))
+        internal_server = ThreadingHTTPServer((internal_host, internal_port), KnowledgeHandler)
+        threading.Thread(target=internal_server.serve_forever, daemon=True).start()
     server.serve_forever()
 
 

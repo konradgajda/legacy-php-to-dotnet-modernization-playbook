@@ -140,11 +140,26 @@ docker compose --env-file /mnt/d/secrets/migration-factory.env \
   --profile knowledge-retrieval up -d postgres knowledge-web
 ```
 
-Open `http://127.0.0.1:8770`. The service is bound only to loopback, uses a fixed `restricted`
+Open `http://127.0.0.1:8770`. In this WSL profile the service uses host networking so it can reach
+the existing host-only Ollama endpoint; both the web server and password-protected PostgreSQL port
+remain bound only to loopback. The service uses a fixed `restricted`
 classification ceiling for the owner-authorized local library, keeps the embedding model loaded
 between searches, and stores no raw query text in the retrieval audit. The container mounts the model
 cache but not the books or extraction workspace. Browser responses use no-store caching, a restrictive
 Content Security Policy, local-origin checks, bounded request and result sizes, and escaped DOM text.
+
+The default **Ask the library** mode retrieves up to ten local passages, sends only that bounded
+context to the local Ollama model, and validates its JSON and citation IDs before returning an
+answer. The response separates durable directions, hypotheses, claims pending current verification,
+project checks, limitations, and exact local source locators. It cannot mark version-, security-, or
+normative claims as verified. The source processing policy is `local-only`, so neither passages nor
+derived notes are eligible for cloud processing.
+
+An optional n8n workflow is available at `n8n/knowledge-answer.workflow.json`. Its webhook calls only
+the internal `knowledge-web` service and returns the governed local answer. Importing the workflow
+does not activate it. Configure a separate approved current-information workflow only after defining
+the provider, credential, question classification, and explicit owner consent; that workflow may
+receive the independently approved original question, never book passages or derived local notes.
 
 Stop the interface without deleting PostgreSQL data:
 

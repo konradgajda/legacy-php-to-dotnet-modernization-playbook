@@ -12,7 +12,7 @@ label { display:block; font-size:13px; font-weight:750; letter-spacing:.02em; }
 textarea,select { width:100%; margin-top:8px; border:1px solid #b9c2b8; background:#fff; color:var(--ink); font:inherit; padding:13px 14px; border-radius:3px; }
 textarea { resize:vertical; min-height:105px; }
 textarea:focus,select:focus { outline:3px solid rgba(15,118,88,.18); border-color:var(--accent); }
-.controls { margin-top:16px; display:grid; grid-template-columns:150px 1fr auto; align-items:end; gap:18px; }
+.controls { margin-top:16px; display:grid; grid-template-columns:190px 150px 1fr auto; align-items:end; gap:18px; }
 .toggle { display:flex; gap:9px; align-items:center; padding-bottom:12px; }
 .toggle input { accent-color:var(--accent); width:18px; height:18px; }
 button { border:0; border-radius:3px; background:var(--accent); color:white; padding:14px 28px; font-weight:800; font-size:15px; cursor:pointer; }
@@ -28,4 +28,9 @@ button:hover { background:var(--accent-dark); } button:disabled { opacity:.55; c
 .chunk-text { white-space:pre-wrap; border-left:3px solid #b8cbbd; padding:2px 0 2px 17px; color:#29352d; }
 dl { display:flex; flex-wrap:wrap; gap:9px; margin:20px 0 12px; } dl div { min-width:88px; background:#eef1eb; padding:8px 10px; } dt { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.08em; } dd { margin:2px 0 0; font:700 13px ui-monospace,monospace; }
 details { color:var(--muted); font-size:12px; } details code { display:block; margin-top:8px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.answer-card { background:var(--panel); border:1px solid var(--line); padding:30px; box-shadow:0 18px 50px rgba(34,48,39,.07); }
+.answer-badge { color:var(--accent); font-size:11px; font-weight:850; letter-spacing:.12em; }
+.answer-card h2 { font:700 31px/1.15 Georgia,serif; margin:13px 0 9px; }.answer-card h3 { font:700 20px/1.2 Georgia,serif; margin:26px 0 10px; }
+.answer-summary { font-size:18px; max-width:850px; }.governed-item { border-left:3px solid #b8cbbd; padding:7px 14px; margin:9px 0; }.governed-item p { margin:0 0 4px; }.governed-item code { color:var(--accent-dark); }
+.citation-item { padding:9px 11px; margin:7px 0; background:#eef1eb; font-size:13px; }.cloud-boundary { margin-top:25px; color:var(--muted); font-size:12px; border-top:1px solid var(--line); padding-top:14px; }
 @media(max-width:680px) { main{padding-top:34px}.controls{grid-template-columns:1fr 1fr}.controls button{grid-column:1/-1}.search-panel{padding:20px}.result-card{padding:20px} }

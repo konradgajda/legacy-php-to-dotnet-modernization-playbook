@@ -153,6 +153,12 @@ and `knowledge-retrieval` profile as documented in the knowledge indexing implem
 web service exposes no non-loopback host port and receives neither the books mount nor the extraction
 workspace.
 
+The bundled `n8n/knowledge-answer.workflow.json` exposes a local webhook orchestration template for
+the governed answer endpoint. It is inactive by default and persists no successful execution data.
+It performs no cloud call: book material is classified `restricted` and governed `local-only`.
+Current-source verification requires a separately approved branch that receives no book-derived
+content and records its provider, credential owner, classification decision, and evidence.
+
 ## Execution Plane Gate
 
 Run the worker CLI inside the isolated WSL distribution. It uses that distribution's .NET, Docker,

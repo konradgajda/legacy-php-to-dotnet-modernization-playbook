@@ -12,6 +12,7 @@ RUN pip install --requirement requirements.txt
 COPY factory/implementation-packs/knowledge-indexing-v1/scripts/knowledge_factory.py ./knowledge_factory.py
 COPY factory/implementation-packs/knowledge-indexing-v1/scripts/knowledge_worker.py ./knowledge_worker.py
 COPY factory/implementation-packs/knowledge-indexing-v1/scripts/knowledge_retrieval.py ./knowledge_retrieval.py
+COPY factory/implementation-packs/knowledge-indexing-v1/scripts/knowledge_answer.py ./knowledge_answer.py
 COPY factory/implementation-packs/knowledge-indexing-v1/scripts/knowledge_web.py ./knowledge_web.py
 COPY factory/implementation-packs/knowledge-indexing-v1/scripts/web ./web
 

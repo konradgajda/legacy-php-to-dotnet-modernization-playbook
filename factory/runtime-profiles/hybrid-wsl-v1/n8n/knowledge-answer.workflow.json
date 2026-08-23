@@ -1,0 +1,71 @@
+{
+  "id": "localKnowledgeAnswerV1",
+  "name": "Local Governed Knowledge Answer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "local-knowledge-answer",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "3bc4d2d8-d877-4f50-a2c5-0bb81f284139",
+      "name": "Knowledge Question Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [-420, 100],
+      "webhookId": "local-knowledge-answer-v1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://172.29.89.1:8771/api/answer",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Content-Type", "value": "application/json"}
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ query: $json.body.query, limit: Math.min(Math.max(Number($json.body.limit || 8), 1), 10) }) }}",
+        "options": {}
+      },
+      "id": "650109e8-9f7b-4ae6-8dbe-976bfcd3a54d",
+      "name": "Ask Local Library",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-120, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.body ?? $json.data ?? $json;\nconst a = typeof raw === 'string' ? JSON.parse(raw) : raw;\nreturn [{ json: {\n  summary: a.summary,\n  directions: a.directions || [],\n  hypotheses: a.hypotheses || [],\n  currentVerification: a.currentVerification || [],\n  projectChecks: a.projectChecks || [],\n  limitations: a.limitations || [],\n  citations: a.citations || [],\n  answerStatus: a.answerStatus,\n  cloudEligiblePayload: null,\n  cloudBoundary: a.cloudBoundary\n} }];"
+      },
+      "id": "29e30af4-8813-4be3-a768-428364ec0f27",
+      "name": "Return Safe Answer Shape",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [180, 100]
+    }
+  ],
+  "connections": {
+    "Knowledge Question Webhook": {
+      "main": [[{"node": "Ask Local Library", "type": "main", "index": 0}]]
+    },
+    "Ask Local Library": {
+      "main": [[{"node": "Return Safe Answer Shape", "type": "main", "index": 0}]]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  },
+  "active": false,
+  "versionId": "7c5f9325-cbae-4f83-aef7-01fc5365d81e",
+  "meta": {"templateCredsSetupCompleted": false},
+  "tags": []
+}

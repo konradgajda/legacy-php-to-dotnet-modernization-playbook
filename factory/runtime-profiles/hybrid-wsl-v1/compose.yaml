@@ -43,6 +43,8 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-vector.sql:ro
       - ./postgres/migrations:/db-migrations:ro
+    ports:
+      - 127.0.0.1:5432:5432
     healthcheck:
       test: [CMD-SHELL, pg_isready -U migration_factory -d migration_factory]
       interval: 5s
@@ -168,7 +170,7 @@ services:
     user: ${FACTORY_UID:-1000}:${FACTORY_GID:-1000}
     entrypoint: [python, /app/knowledge_web.py]
     environment:
-      KNOWLEDGE_DATABASE_HOST: postgres
+      KNOWLEDGE_DATABASE_HOST: 127.0.0.1
       POSTGRES_DB: migration_factory
       POSTGRES_USER: migration_factory
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the private env file}
@@ -178,9 +180,15 @@ services:
       KNOWLEDGE_QUERY_DEVICE: auto
       KNOWLEDGE_WEB_CLASSIFICATION_CEILING: restricted
       KNOWLEDGE_WEB_PORT: 8770
+      KNOWLEDGE_ANSWER_MODEL: qwen2.5-coder:14b
+      KNOWLEDGE_ANSWER_CONTEXT: 12288
+      KNOWLEDGE_ANSWER_TOKENS: 1400
+      OLLAMA_URL: http://127.0.0.1:11434
+      KNOWLEDGE_WEB_HOST: 127.0.0.1
+      KNOWLEDGE_WEB_INTERNAL_HOST: 172.29.89.1
+      KNOWLEDGE_WEB_INTERNAL_PORT: 8771
       HF_HOME: /model-cache/huggingface
-    ports:
-      - 127.0.0.1:${KNOWLEDGE_WEB_PORT:-8770}:8770
+    network_mode: host
     volumes:
       - ${KNOWLEDGE_MODEL_CACHE_DIR:?set KNOWLEDGE_MODEL_CACHE_DIR in the private env file}:/model-cache
     read_only: true
@@ -197,7 +205,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-    networks: [factory-control]
 
   ollama:
     image: ollama/ollama:0.32.14
@@ -223,6 +230,10 @@ services:
 networks:
   factory-control:
     internal: false
+    ipam:
+      config:
+        - subnet: 172.29.89.0/24
+          gateway: 172.29.89.1
 
 volumes:
   n8n-data:
