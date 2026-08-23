@@ -33,7 +33,7 @@ foreach (var project in Directory.EnumerateFiles(
         .Descendants("ProjectReference")
         .Select(element => element.Attribute("Include")?.Value)
         .Where(value => value is not null)
-        .Select(value => Path.GetFileNameWithoutExtension(value!))
+        .Select(value => Path.GetFileNameWithoutExtension(value!.Replace('\\', '/')))
         .ToHashSet(StringComparer.Ordinal);
 
     foreach (var dependency in references.Except(allowed))
