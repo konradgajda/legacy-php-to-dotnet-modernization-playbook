@@ -151,7 +151,8 @@ After import, evaluation, and explicit promotion, the owner can use the local br
 `http://127.0.0.1:8770`. Start it with the private environment file, base Compose file, GPU overlay,
 and `knowledge-retrieval` profile as documented in the knowledge indexing implementation pack. The
 web service exposes no non-loopback host port and receives neither the books mount nor the extraction
-workspace.
+workspace. Its Factory monitor receives the private runs directory as a read-only mount and exposes
+only a curated latest-run projection; it does not return request files, evidence, code, or audit logs.
 
 The bundled `n8n/knowledge-answer.workflow.json` exposes a local webhook orchestration template for
 the governed answer endpoint. It is inactive by default and persists no successful execution data.

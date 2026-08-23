@@ -196,10 +196,12 @@ services:
       KNOWLEDGE_WEB_HOST: 127.0.0.1
       KNOWLEDGE_WEB_INTERNAL_HOST: 172.29.89.1
       KNOWLEDGE_WEB_INTERNAL_PORT: 8771
+      FACTORY_RUNS_ROOT: /factory-runs
       HF_HOME: /model-cache/huggingface
     network_mode: host
     volumes:
       - ${KNOWLEDGE_MODEL_CACHE_DIR:?set KNOWLEDGE_MODEL_CACHE_DIR in the private env file}:/model-cache
+      - ${FACTORY_RUNS_DIR:?set FACTORY_RUNS_DIR in the private env file}:/factory-runs:ro
     read_only: true
     tmpfs:
       - /tmp:size=1g,noexec,nosuid

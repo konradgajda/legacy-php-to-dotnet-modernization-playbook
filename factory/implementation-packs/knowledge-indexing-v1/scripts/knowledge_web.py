@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,6 +23,78 @@ ASSETS = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
 }
+
+
+def latest_factory_run(runs_root: Path) -> dict[str, Any]:
+    candidates: list[tuple[float, dict[str, Any]]] = []
+    if runs_root.is_dir():
+        for state_path in runs_root.glob("*/state.json"):
+            try:
+                value = json.loads(state_path.read_text(encoding="utf-8"))
+                if isinstance(value, dict):
+                    candidates.append((state_path.stat().st_mtime, value))
+            except (OSError, json.JSONDecodeError):
+                continue
+    if not candidates:
+        return {"status": "no-runs", "run": None}
+    state = max(candidates, key=lambda item: item[0])[1]
+    tasks = state.get("tasks", []) if isinstance(state.get("tasks"), list) else []
+    safe_tasks = [
+        {
+            "id": task.get("id"),
+            "kind": task.get("kind"),
+            "risk": task.get("risk"),
+            "route": task.get("route"),
+            "status": task.get("status"),
+            "attempts": task.get("attempts", 0),
+            "maximumPhase": task.get("maximumPhase"),
+        }
+        for task in tasks
+        if isinstance(task, dict)
+    ]
+    terminal = {"succeeded", "failed", "blocked"}
+    current = next((task for task in safe_tasks if task["status"] == "running"), None)
+    if current is None:
+        current = next((task for task in reversed(safe_tasks) if task["status"] in terminal), None)
+    completed = sum(task["status"] in terminal for task in safe_tasks)
+    updated_at = state.get("updatedAt")
+    stale = False
+    try:
+        updated = datetime.fromisoformat(str(updated_at).replace("Z", "+00:00"))
+        stale = state.get("status") in {"admitted", "running"} and (
+            datetime.now(timezone.utc) - updated
+        ).total_seconds() > 120
+    except (TypeError, ValueError):
+        stale = state.get("status") in {"admitted", "running"}
+    usage = state.get("usage", {}) if isinstance(state.get("usage"), dict) else {}
+    request = state.get("request", {}) if isinstance(state.get("request"), dict) else {}
+    return {
+        "status": "ready",
+        "run": {
+            "runId": state.get("runId"),
+            "requestId": request.get("id"),
+            "jobType": request.get("jobType"),
+            "status": state.get("status"),
+            "stopReason": state.get("stopReason"),
+            "createdAt": state.get("createdAt"),
+            "updatedAt": updated_at,
+            "stale": stale,
+            "progress": {
+                "completed": completed,
+                "total": len(safe_tasks),
+                "percent": round(completed * 100 / len(safe_tasks)) if safe_tasks else 0,
+            },
+            "currentTask": current,
+            "tasks": safe_tasks,
+            "usage": {
+                "localInvocations": usage.get("localInvocations", 0),
+                "cloudInvocations": usage.get("cloudInvocations", 0),
+                "cloudInputTokens": usage.get("cloudInputTokens", 0),
+                "cloudOutputTokens": usage.get("cloudOutputTokens", 0),
+                "cloudAmount": usage.get("cloudAmount", 0),
+            },
+        },
+    }
 
 
 def configuration() -> dict[str, Any]:
@@ -85,6 +158,10 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
             except Exception as error:
                 self.log_error("health check failed: %s", type(error).__name__)
                 self.send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"status": "unavailable"})
+            return
+        if path == "/api/factory/latest":
+            runs_root = Path(os.environ.get("FACTORY_RUNS_ROOT", "/factory-runs"))
+            self.send_json(HTTPStatus.OK, latest_factory_run(runs_root))
             return
         asset = ASSETS.get(path)
         if asset is None:

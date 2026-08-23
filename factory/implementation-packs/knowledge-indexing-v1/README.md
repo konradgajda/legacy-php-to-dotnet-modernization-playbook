@@ -148,6 +148,12 @@ between searches, and stores no raw query text in the retrieval audit. The conta
 cache but not the books or extraction workspace. Browser responses use no-store caching, a restrictive
 Content Security Policy, local-origin checks, bounded request and result sizes, and escaped DOM text.
 
+The **Factory monitor** tab reads only `state.json` files from the private Factory runs mount. It
+selects the most recently updated run, refreshes every five seconds, and shows aggregate progress,
+the running or last terminal task, route, attempts, token/cost counters, and the filtered task queue.
+The API deliberately omits evidence references, result reasons, request content, source code, model
+prompts, and audit-log details. An active run with no update for two minutes is marked `STALE`.
+
 The default **Ask the library** mode retrieves up to ten local passages, sends only that bounded
 context to the local Ollama model, and validates its JSON and citation IDs before returning an
 answer. The response separates durable directions, hypotheses, claims pending current verification,

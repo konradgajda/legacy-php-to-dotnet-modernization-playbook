@@ -8,6 +8,11 @@
 </head>
 <body>
   <main>
+    <nav class="tabs" aria-label="Application sections">
+      <button type="button" class="tab active" data-tab="library">Knowledge library</button>
+      <button type="button" class="tab" data-tab="monitor">Factory monitor</button>
+    </nav>
+    <div id="library-view">
     <header>
       <p class="eyebrow">Migration Factory · local knowledge</p>
       <h1>Find an answer<br>in your library.</h1>
@@ -48,6 +53,31 @@
     </section>
 
     <section id="results" class="results" aria-live="polite"></section>
+    </div>
+    <section id="monitor-view" class="monitor-view" hidden aria-labelledby="monitor-title">
+      <header>
+        <p class="eyebrow">Migration Factory · operations</p>
+        <h1 id="monitor-title">Latest run<br>at a glance.</h1>
+        <p class="lede">A local, automatically refreshed view of the current or most recently updated Factory run.</p>
+      </header>
+      <div id="monitor-status" class="status" role="status" aria-live="polite">Loading Factory state…</div>
+      <article id="run-monitor" class="monitor-card" hidden>
+        <div class="monitor-heading"><div><span class="answer-badge">FACTORY RUN</span><h2 class="monitor-run-id"></h2></div><span class="run-state"></span></div>
+        <div class="progress-track" aria-label="Run progress"><span class="progress-bar"></span></div>
+        <p class="progress-label"></p>
+        <dl class="monitor-metrics">
+          <div><dt>Current task</dt><dd class="monitor-task"></dd></div>
+          <div><dt>Route</dt><dd class="monitor-route"></dd></div>
+          <div><dt>Attempts</dt><dd class="monitor-attempts"></dd></div>
+          <div><dt>Last update</dt><dd class="monitor-updated"></dd></div>
+          <div><dt>Local calls</dt><dd class="monitor-local"></dd></div>
+          <div><dt>Cloud calls</dt><dd class="monitor-cloud"></dd></div>
+          <div><dt>Cloud tokens</dt><dd class="monitor-tokens"></dd></div>
+          <div><dt>Cloud cost</dt><dd class="monitor-cost"></dd></div>
+        </dl>
+        <h3>Task queue</h3><div class="task-list"></div>
+      </article>
+    </section>
   </main>
   <template id="result-template">
     <article class="result-card">

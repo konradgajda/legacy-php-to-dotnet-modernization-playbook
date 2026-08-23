@@ -271,6 +271,40 @@ class KnowledgeWebTests(unittest.TestCase):
         for filename, _ in self.web.ASSETS.values():
             self.assertTrue((SCRIPTS / "web" / filename).is_file(), filename)
 
+    def test_factory_monitor_returns_only_curated_latest_run_state(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory) / "synthetic-run"
+            run.mkdir()
+            (run / "state.json").write_text(
+                json.dumps(
+                    {
+                        "runId": "synthetic-run",
+                        "request": {"id": "synthetic-request", "jobType": "modernization"},
+                        "status": "running",
+                        "createdAt": "2099-01-01T00:00:00Z",
+                        "updatedAt": "2099-01-01T00:01:00Z",
+                        "stopReason": None,
+                        "usage": {"localInvocations": 2, "cloudInvocations": 1, "cloudInputTokens": 10},
+                        "tasks": [
+                            {"id": "inventory", "kind": "analyze", "risk": "low", "route": "local-worker", "status": "succeeded", "attempts": 1, "evidenceRefs": ["private"]},
+                            {"id": "migrate", "kind": "implement", "risk": "medium", "route": "local-worker", "status": "running", "attempts": 1, "lastReason": "private detail"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            result = self.web.latest_factory_run(Path(directory))["run"]
+
+            self.assertEqual("migrate", result["currentTask"]["id"])
+            self.assertEqual({"completed": 1, "total": 2, "percent": 50}, result["progress"])
+            self.assertNotIn("evidenceRefs", result["tasks"][0])
+            self.assertNotIn("lastReason", result["tasks"][1])
+
+    def test_factory_monitor_handles_an_empty_runs_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual({"status": "no-runs", "run": None}, self.web.latest_factory_run(Path(directory)))
+
 
 class GovernedAnswerTests(unittest.TestCase):
     @classmethod

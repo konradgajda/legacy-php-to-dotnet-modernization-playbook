@@ -3,6 +3,9 @@ const statusBox = document.querySelector('#status');
 const results = document.querySelector('#results');
 const template = document.querySelector('#result-template');
 const answerTemplate = document.querySelector('#answer-template');
+const monitorView = document.querySelector('#monitor-view');
+const libraryView = document.querySelector('#library-view');
+let monitorTimer;
 
 const text = (node, value, fallback = '—') => { node.textContent = value ?? fallback; };
 
@@ -120,3 +123,53 @@ form.addEventListener('submit', async (event) => {
 });
 
 health();
+
+function renderMonitor(data) {
+  const status = document.querySelector('#monitor-status');
+  const card = document.querySelector('#run-monitor');
+  if (!data.run) {
+    card.hidden = true; status.textContent = 'No Factory runs have been recorded yet.'; status.className = 'status ready'; return;
+  }
+  const run = data.run; const task = run.currentTask || {};
+  card.hidden = false;
+  text(card.querySelector('.monitor-run-id'), run.requestId || run.runId);
+  text(card.querySelector('.run-state'), run.stale ? `${run.status} · STALE` : run.status);
+  card.querySelector('.progress-bar').style.width = `${run.progress.percent}%`;
+  text(card.querySelector('.progress-label'), `${run.progress.completed} of ${run.progress.total} tasks complete · ${run.progress.percent}%`);
+  text(card.querySelector('.monitor-task'), task.id, 'No active or completed task');
+  text(card.querySelector('.monitor-route'), task.route);
+  text(card.querySelector('.monitor-attempts'), task.attempts);
+  text(card.querySelector('.monitor-updated'), run.updatedAt ? new Date(run.updatedAt).toLocaleString() : null);
+  text(card.querySelector('.monitor-local'), run.usage.localInvocations);
+  text(card.querySelector('.monitor-cloud'), run.usage.cloudInvocations);
+  text(card.querySelector('.monitor-tokens'), (run.usage.cloudInputTokens || 0) + (run.usage.cloudOutputTokens || 0));
+  text(card.querySelector('.monitor-cost'), String(run.usage.cloudAmount || 0));
+  const taskList = card.querySelector('.task-list'); taskList.replaceChildren();
+  (run.tasks || []).forEach(item => {
+    const row = document.createElement('div'); row.className = 'task-row';
+    const name = document.createElement('span'); name.textContent = item.id;
+    const meta = document.createElement('span'); meta.textContent = `${item.status} · ${item.route} · ${item.risk}`;
+    row.append(name, meta); taskList.append(row);
+  });
+  status.textContent = run.stale ? 'The active run has not updated for more than two minutes.' : 'Factory state is current.';
+  status.className = run.stale ? 'status error' : 'status ready';
+}
+
+async function refreshMonitor() {
+  try {
+    const response = await fetch('/api/factory/latest', { cache: 'no-store' });
+    if (!response.ok) throw new Error('monitor-unavailable');
+    renderMonitor(await response.json());
+  } catch {
+    const status = document.querySelector('#monitor-status');
+    status.textContent = 'Factory monitoring is temporarily unavailable.'; status.className = 'status error';
+  }
+}
+
+document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
+  const monitor = tab.dataset.tab === 'monitor';
+  document.querySelectorAll('.tab').forEach(item => item.classList.toggle('active', item === tab));
+  libraryView.hidden = monitor; monitorView.hidden = !monitor;
+  clearInterval(monitorTimer);
+  if (monitor) { refreshMonitor(); monitorTimer = setInterval(refreshMonitor, 5000); }
+}));
