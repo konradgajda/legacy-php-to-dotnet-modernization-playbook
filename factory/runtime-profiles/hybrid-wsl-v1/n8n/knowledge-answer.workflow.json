@@ -29,7 +29,7 @@
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ JSON.stringify({ query: $json.body.query, limit: Math.min(Math.max(Number($json.body.limit || 8), 1), 10), verifyCurrent: $json.body.verifyCurrent === true }) }}",
+        "body": "={{ JSON.stringify({ query: $json.body.query, limit: Math.min(Math.max(Number($json.body.limit || 8), 1), 10), verifyCurrent: $json.body.verifyCurrent === true, cloudProviders: ['openai', 'github', 'both'].includes($json.body.cloudProviders) ? $json.body.cloudProviders : 'openai' }) }}",
         "options": {}
       },
       "id": "650109e8-9f7b-4ae6-8dbe-976bfcd3a54d",

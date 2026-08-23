@@ -174,7 +174,11 @@ def validate_answer(answer: dict[str, Any], allowed_citations: set[str]) -> dict
 
 
 def answer_question(
-    question: str, settings: dict[str, Any], limit: int = 8, verify_with_cloud: bool = False
+    question: str,
+    settings: dict[str, Any],
+    limit: int = 8,
+    verify_with_cloud: bool = False,
+    cloud_providers: str | None = None,
 ) -> dict[str, Any]:
     rows = search(
         None,
@@ -200,12 +204,14 @@ def answer_question(
             "limitations": ["Brak trafnych lokalnych źródeł."],
             "citations": [],
             "answerStatus": "insufficient-evidence",
-            "currentPerspective": verify_current(question) if verify_with_cloud else {"status": "not-requested"},
+            "currentPerspective": verify_current(question, cloud_providers) if verify_with_cloud else {"status": "not-requested"},
         }
     generated = validate_answer(generate_local(prompt(question, evidence)), {item["id"] for item in citations})
     generated["citations"] = citations
     generated["answerStatus"] = "advisory"
-    generated["currentPerspective"] = verify_current(question) if verify_with_cloud else {"status": "not-requested"}
+    generated["currentPerspective"] = (
+        verify_current(question, cloud_providers) if verify_with_cloud else {"status": "not-requested"}
+    )
     generated["cloudBoundary"] = (
         "Local-only source content and derived notes are not eligible for cloud processing. "
         "Optional cloud verification receives only the user's original question, never book content, citations, or derived notes."

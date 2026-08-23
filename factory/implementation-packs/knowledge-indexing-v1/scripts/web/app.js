@@ -60,6 +60,10 @@ function renderAnswer(answer) {
   const perspectiveText = document.createElement('p');
   perspectiveText.textContent = perspective.answer || `Status: ${perspective.status}`;
   perspectiveBox.append(perspectiveText);
+  (perspective.providers || []).forEach(provider => {
+    const status = document.createElement('p');
+    status.textContent = `${provider.provider}: ${provider.status}`; perspectiveBox.append(status);
+  });
   (perspective.sources || []).forEach(source => {
     const link = document.createElement('a');
     link.href = source.url; link.textContent = source.title; link.target = '_blank'; link.rel = 'noopener noreferrer';
@@ -94,6 +98,7 @@ form.addEventListener('submit', async (event) => {
         limit: Number(document.querySelector('#limit').value),
         metadataOnly: document.querySelector('#metadata-only').checked,
         verifyCurrent: document.querySelector('#verify-current').checked,
+        cloudProviders: document.querySelector('#cloud-providers').value,
       }),
     });
     const data = await response.json();

@@ -162,6 +162,12 @@ question. Passages, titles, hashes, citations, local conclusions, and derived no
 result is displayed as an independent current perspective and does not silently override project
 evidence or the local advisory answer.
 
+Set `KNOWLEDGE_CLOUD_PROVIDERS` to `openai`, `github`, or `openai,github`. OpenAI uses web search and
+can return source links. GitHub Models uses its inference endpoint as an independent second opinion;
+because that endpoint has no built-in live web-search tool, the service labels it
+`second-opinion-no-live-search` rather than current verification. GitHub requires a fine-grained
+`GITHUB_MODELS_TOKEN` with `models: read` permission.
+
 An optional n8n workflow is available at `n8n/knowledge-answer.workflow.json`. Its webhook forwards
 the explicit `verifyCurrent` choice to the internal `knowledge-web` service and returns the governed
 answer. Importing the workflow does not activate it. The cloud branch may receive the independently

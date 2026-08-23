@@ -329,11 +329,35 @@ class CloudVerificationBoundaryTests(unittest.TestCase):
     def test_enabled_cloud_verification_reports_missing_credential_without_calling_network(self) -> None:
         with mock.patch.dict(
             os.environ,
-            {"KNOWLEDGE_CLOUD_VERIFY_ENABLED": "true", "OPENAI_API_KEY": ""},
+            {
+                "KNOWLEDGE_CLOUD_VERIFY_ENABLED": "true",
+                "KNOWLEDGE_CLOUD_PROVIDERS": "openai",
+                "OPENAI_API_KEY": "",
+            },
             clear=False,
         ), mock.patch.object(self.cloud.urllib.request, "urlopen") as urlopen:
-            self.assertEqual("missing-credential", self.cloud.verify_current("Synthetic question")["status"])
+            result = self.cloud.verify_current("Synthetic question")
+            self.assertEqual("partial-or-missing-credentials", result["status"])
+            self.assertEqual("missing-credential", result["providers"][0]["status"])
             urlopen.assert_not_called()
+
+    def test_github_payload_contains_only_original_question_as_user_content(self) -> None:
+        payload = self.cloud.github_payload("Synthetic GitHub question")
+
+        self.assertEqual("Synthetic GitHub question", payload["messages"][1]["content"])
+        self.assertNotIn("citations", payload)
+        self.assertNotIn("evidence", payload)
+        self.assertNotIn("sources", payload)
+
+    def test_provider_selection_deduplicates_and_rejects_unknown_values(self) -> None:
+        with mock.patch.dict(
+            os.environ, {"KNOWLEDGE_CLOUD_PROVIDERS": "github,openai,github,unknown"}, clear=False
+        ):
+            self.assertEqual(["github", "openai"], self.cloud.providers())
+
+    def test_requested_provider_is_limited_by_configured_policy(self) -> None:
+        with mock.patch.dict(os.environ, {"KNOWLEDGE_CLOUD_PROVIDERS": "github"}, clear=False):
+            self.assertEqual(["github"], self.cloud.providers("both"))
 
 
 if __name__ == "__main__":

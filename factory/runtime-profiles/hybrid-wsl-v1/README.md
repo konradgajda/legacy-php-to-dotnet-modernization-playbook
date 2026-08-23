@@ -160,6 +160,9 @@ explicitly selected, the optional cloud branch receives only the original questi
 titles, hashes, citations, local conclusions, or derived notes. Configure the provider and credential
 through the private environment file. The request uses web search with response storage disabled and
 returns an independent current perspective instead of silently replacing local or project evidence.
+The provider route is controlled by `KNOWLEDGE_CLOUD_PROVIDERS`: `openai`, `github`, or
+`openai,github`. GitHub Models is explicitly reported as a model second opinion without live search;
+OpenAI remains the current-source route because its Responses API call uses web search.
 
 ## Execution Plane Gate
 

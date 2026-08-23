@@ -34,6 +34,13 @@
           </label>
           <label class="toggle"><input id="metadata-only" type="checkbox"><span>Tylko metadane</span></label>
           <label class="toggle"><input id="verify-current" type="checkbox"><span>Zweryfikuj aktualność w chmurze</span></label>
+          <label>Dostawca chmurowy
+            <select id="cloud-providers" name="cloud-providers">
+              <option value="openai" selected>OpenAI · aktualne źródła</option>
+              <option value="github">GitHub · druga opinia</option>
+              <option value="both">OpenAI + GitHub</option>
+            </select>
+          </label>
           <button type="submit">Szukaj</button>
         </div>
       </form>

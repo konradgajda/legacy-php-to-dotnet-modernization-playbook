@@ -140,7 +140,11 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
             with SEARCH_LOCK:
                 if path == "/api/answer":
                     value = answer_question(
-                        query, settings, min(limit, 10), request.get("verifyCurrent") is True
+                        query,
+                        settings,
+                        min(limit, 10),
+                        request.get("verifyCurrent") is True,
+                        request.get("cloudProviders") if isinstance(request.get("cloudProviders"), str) else None,
                     )
                 else:
                     rows = search(
