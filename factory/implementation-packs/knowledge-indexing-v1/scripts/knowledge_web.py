@@ -139,7 +139,9 @@ class KnowledgeHandler(BaseHTTPRequestHandler):
             settings = configuration()
             with SEARCH_LOCK:
                 if path == "/api/answer":
-                    value = answer_question(query, settings, min(limit, 10))
+                    value = answer_question(
+                        query, settings, min(limit, 10), request.get("verifyCurrent") is True
+                    )
                 else:
                     rows = search(
                         None,

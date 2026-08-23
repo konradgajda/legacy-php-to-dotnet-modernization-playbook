@@ -155,9 +155,11 @@ workspace.
 
 The bundled `n8n/knowledge-answer.workflow.json` exposes a local webhook orchestration template for
 the governed answer endpoint. It is inactive by default and persists no successful execution data.
-It performs no cloud call: book material is classified `restricted` and governed `local-only`.
-Current-source verification requires a separately approved branch that receives no book-derived
-content and records its provider, credential owner, classification decision, and evidence.
+Book material remains classified `restricted` and governed `local-only`. When `verifyCurrent` is
+explicitly selected, the optional cloud branch receives only the original question—no book passages,
+titles, hashes, citations, local conclusions, or derived notes. Configure the provider and credential
+through the private environment file. The request uses web search with response storage disabled and
+returns an independent current perspective instead of silently replacing local or project evidence.
 
 ## Execution Plane Gate
 

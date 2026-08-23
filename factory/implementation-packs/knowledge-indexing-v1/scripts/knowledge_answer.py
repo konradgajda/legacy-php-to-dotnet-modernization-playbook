@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from cloud_verification import verify_current
 from knowledge_retrieval import RetrievalError, search
 
 
@@ -172,7 +173,9 @@ def validate_answer(answer: dict[str, Any], allowed_citations: set[str]) -> dict
     return answer
 
 
-def answer_question(question: str, settings: dict[str, Any], limit: int = 8) -> dict[str, Any]:
+def answer_question(
+    question: str, settings: dict[str, Any], limit: int = 8, verify_with_cloud: bool = False
+) -> dict[str, Any]:
     rows = search(
         None,
         question,
@@ -197,14 +200,14 @@ def answer_question(question: str, settings: dict[str, Any], limit: int = 8) -> 
             "limitations": ["Brak trafnych lokalnych źródeł."],
             "citations": [],
             "answerStatus": "insufficient-evidence",
-            "cloudEligiblePayload": None,
+            "currentPerspective": verify_current(question) if verify_with_cloud else {"status": "not-requested"},
         }
     generated = validate_answer(generate_local(prompt(question, evidence)), {item["id"] for item in citations})
     generated["citations"] = citations
     generated["answerStatus"] = "advisory"
-    generated["cloudEligiblePayload"] = None
+    generated["currentPerspective"] = verify_current(question) if verify_with_cloud else {"status": "not-requested"}
     generated["cloudBoundary"] = (
         "Local-only source content and derived notes are not eligible for cloud processing. "
-        "Current verification requires a separately approved request using no book content."
+        "Optional cloud verification receives only the user's original question, never book content, citations, or derived notes."
     )
     return generated

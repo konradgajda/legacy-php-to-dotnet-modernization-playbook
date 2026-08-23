@@ -55,6 +55,16 @@ function renderAnswer(answer) {
   renderGoverned('.directions', answer.directions || [], value => `${value.text} · ${value.knowledgeClass} · ${value.status}`);
   renderGoverned('.hypotheses', answer.hypotheses || [], value => `${value.text} Weryfikacja: ${value.verificationNeed}`);
   renderGoverned('.verification', answer.currentVerification || [], value => `${value.claim} · ${value.status} · Źródła: ${(value.requiredPrimarySources || []).join(', ')}`);
+  const perspective = answer.currentPerspective || { status: 'not-requested' };
+  const perspectiveBox = card.querySelector('.current-perspective');
+  const perspectiveText = document.createElement('p');
+  perspectiveText.textContent = perspective.answer || `Status: ${perspective.status}`;
+  perspectiveBox.append(perspectiveText);
+  (perspective.sources || []).forEach(source => {
+    const link = document.createElement('a');
+    link.href = source.url; link.textContent = source.title; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    perspectiveBox.append(link);
+  });
   makeList(card.querySelector('.project-checks'), answer.projectChecks || []);
   makeList(card.querySelector('.limitations'), answer.limitations || []);
   (answer.citations || []).forEach(citation => {
@@ -83,6 +93,7 @@ form.addEventListener('submit', async (event) => {
         query: document.querySelector('#query').value,
         limit: Number(document.querySelector('#limit').value),
         metadataOnly: document.querySelector('#metadata-only').checked,
+        verifyCurrent: document.querySelector('#verify-current').checked,
       }),
     });
     const data = await response.json();

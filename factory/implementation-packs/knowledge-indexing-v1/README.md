@@ -155,11 +155,17 @@ project checks, limitations, and exact local source locators. It cannot mark ver
 normative claims as verified. The source processing policy is `local-only`, so neither passages nor
 derived notes are eligible for cloud processing.
 
-An optional n8n workflow is available at `n8n/knowledge-answer.workflow.json`. Its webhook calls only
-the internal `knowledge-web` service and returns the governed local answer. Importing the workflow
-does not activate it. Configure a separate approved current-information workflow only after defining
-the provider, credential, question classification, and explicit owner consent; that workflow may
-receive the independently approved original question, never book passages or derived local notes.
+Optional current verification is selected explicitly per question. Set
+`KNOWLEDGE_CLOUD_VERIFY_ENABLED=true` and provide `OPENAI_API_KEY` only through the private environment
+file. The Responses API request uses web search and `store: false`; it contains only the original
+question. Passages, titles, hashes, citations, local conclusions, and derived notes are excluded. The
+result is displayed as an independent current perspective and does not silently override project
+evidence or the local advisory answer.
+
+An optional n8n workflow is available at `n8n/knowledge-answer.workflow.json`. Its webhook forwards
+the explicit `verifyCurrent` choice to the internal `knowledge-web` service and returns the governed
+answer. Importing the workflow does not activate it. The cloud branch may receive the independently
+approved original question, never book passages or derived local notes.
 
 Stop the interface without deleting PostgreSQL data:
 
