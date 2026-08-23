@@ -10,8 +10,10 @@ Start with the [Technology-Agnostic Modernization Core](docs/00-technology-agnos
 
 Then select or create:
 
+- Validated **migration and general Factory job requests** for owner intent, private workspaces, materials, profiles or packs, data policy, autonomy, model preference, budgets, gates, stop conditions, and outputs.
 - A **source profile** for technology-specific discovery and behavior capture.
-- A **target profile** for architecture, dependencies, implementation conventions, deployment, and validators.
+- A **target profile** for application architecture, dependencies, implementation conventions, and validators.
+- An optional **platform profile** for approved artifact delivery, configuration, deployment, promotion, rollback, and evidence.
 - An **implementation pack** when a supported source, target, and workload pairing provides executable scripts, templates, harnesses, and agent workflows.
 - Migration slices that are independently reversible delivery units but integrated increments of one target system.
 
@@ -45,6 +47,9 @@ Before writing target code for a slice, establish a reviewed test strategy again
 
 ## Reusable Templates
 
+- [Migration Request Context Form](factory/templates/migration-request-context.md)
+- [General Factory Job Request Form](factory/templates/factory-job-request.md)
+- [Synthetic Website Job](factory/templates/factory-job-request.website.example.yaml)
 - [Application Migration Inventory](templates/application-inventory.md)
 - [Endpoint Migration Specification](templates/endpoint-specification.md)
 - [Non-HTTP Workload Specification](templates/workload-specification.md)
@@ -59,7 +64,12 @@ repositories owned by the relevant organization.
 ## Factory And Implementation Packs
 
 - [Migration Factory Profile Contract](factory/README.md)
+- [Migration Request Context Schema](factory/schemas/migration-request-context.schema.json)
+- [Factory Job Request Schema](factory/schemas/factory-job-request.schema.json)
+- [Model Catalog Schema](factory/schemas/model-catalog.schema.json)
 - [ASP.NET Migration v1 Target Profile](factory/profiles/aspnet-migration-v1/target-profile.yaml)
+- [Kubernetes and Helm Platform Profile v1](factory/platform-profiles/kubernetes-helm-v1/README.md)
+- [Hybrid WSL Factory Runtime v1](factory/runtime-profiles/hybrid-wsl-v1/README.md)
 - [Dependency Rules](factory/profiles/aspnet-migration-v1/dependency-rules.md)
 - [Compatibility Rules](factory/rules/compatibility-rules.yaml)
 - [Golden .NET Migration Slice](factory/templates/dotnet-migration-solution/README.md)

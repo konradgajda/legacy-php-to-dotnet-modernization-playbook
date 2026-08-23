@@ -15,15 +15,19 @@ Use `factory/implementation-packs/php-webapi-to-aspnet-core/` as `PACK_ROOT`. Re
 ## Entry
 
 1. Set `PACK_ROOT=factory/implementation-packs/php-webapi-to-aspnet-core` from the playbook root.
-2. Create `migration-input.json` in the authorized migration workspace from
+2. Create `migration-request.yaml` in the authorized migration workspace from
+   `factory/templates/migration-request-context.example.yaml`. Review it and run
+   `python3 scripts/validate_request_context.py <request> --check-paths`.
+3. Create `migration-input.json` in the authorized migration workspace from
    `$PACK_ROOT/templates/migration-input.example.json`; do not put owner input in the public playbook.
-3. Run `python3 "$PACK_ROOT/scripts/migration_factory.py" validate <input>`.
-4. Run `python3 "$PACK_ROOT/scripts/migration_factory.py" bootstrap <input>`.
-5. Create one bounded endpoint slice and run `validate_slice.py --phase scaffold`. For the first
+   Reference the validated request ID, revision, and maximum phase.
+4. Run `python3 "$PACK_ROOT/scripts/migration_factory.py" validate <input>`.
+5. Run `python3 "$PACK_ROOT/scripts/migration_factory.py" bootstrap <input>`.
+6. Create one bounded endpoint slice and run `validate_slice.py --phase scaffold`. For the first
    pilot, prefer a small representative walking skeleton over the easiest GET.
-6. Analyze legacy behavior, establish sanitized fixtures and a baseline, and prove the comparator
+7. Analyze legacy behavior, establish sanitized fixtures and a baseline, and prove the comparator
    rejects a controlled known-bad result.
-7. Compare target options, govern deferred capabilities, complete implementation and observability
+8. Compare target options, govern deferred capabilities, complete implementation and observability
    plans, and pass `validate_slice.py --phase design` before target code generation.
 
 ## Endpoint Loop

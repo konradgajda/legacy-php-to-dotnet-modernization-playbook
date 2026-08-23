@@ -1,8 +1,14 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "migrationId": "example-api",
   "solutionName": "Example",
   "targetFramework": "net10.0",
+  "requestContext": {
+    "path": "/absolute/path/to/migration-request.yaml",
+    "requestId": "example-orders-overnight",
+    "revision": "reviewed-request-v1",
+    "maximumPhase": "review-ready"
+  },
   "legacyRepository": "/absolute/path/to/legacy-php",
   "targetRepository": "/absolute/path/to/new-dotnet-api",
   "legacyApi": {

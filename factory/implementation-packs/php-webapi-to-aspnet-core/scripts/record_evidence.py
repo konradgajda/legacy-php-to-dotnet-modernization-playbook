@@ -144,6 +144,10 @@ def main() -> int:
         "durationMilliseconds": round((completed_at - started_at).total_seconds() * 1000, 3),
         "exitCode": result.returncode,
         "pack": {"id": pack.get("id"), "version": pack.get("version")},
+        "requestContext": {
+            key: migration_input.get("requestContext", {}).get(key)
+            for key in ("requestId", "revision", "maximumPhase")
+        },
         "profile": profile,
         "source": git_state(legacy_repository),
         "target": git_state(target_root),

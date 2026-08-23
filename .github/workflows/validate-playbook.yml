@@ -26,6 +26,9 @@ jobs:
       - name: Validate YAML, factory contracts, and documentation links
         run: python scripts/validate_playbook.py
 
+      - name: Test neutral request-context controls
+        run: python -m unittest discover -s factory/tests -v
+
       - name: Test PHP Web API implementation pack controls
         run: >-
           python -m unittest discover

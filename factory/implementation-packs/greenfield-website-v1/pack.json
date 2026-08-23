@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "greenfield-website-v1",
+  "version": "0.1.0",
+  "kernelCompatibility": "1.x",
+  "status": "contract-pilot",
+  "jobTypes": ["greenfield-website"],
+  "targetProfileStrategy": "owner-approved-template",
+  "evidenceReceiptSchemaVersion": 1
+}

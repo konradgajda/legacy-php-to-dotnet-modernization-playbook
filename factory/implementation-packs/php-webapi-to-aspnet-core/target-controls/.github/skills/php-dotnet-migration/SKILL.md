@@ -10,11 +10,14 @@ disable-model-invocation: false
 
 ## Entry
 
-1. Locate or create `migration-input.json` from
-   `templates/migration-input.example.json`.
-2. Run `python3 scripts/migration_factory.py validate <input>`.
-3. Run `python3 scripts/migration_factory.py bootstrap <input>`.
-4. Read `docs/unattended-operation.md` and `docs/migration-workflow.md`.
+1. Locate the reviewed migration request context and validate it with
+   `python3 scripts/validate_request_context.py <request> --check-paths` when the neutral validator
+   is present in the authorized factory workspace.
+2. Locate or create `migration-input.json` from `templates/migration-input.example.json` and
+   reference the validated request ID, revision, and maximum phase.
+3. Run `python3 scripts/migration_factory.py validate <input>`.
+4. Run `python3 scripts/migration_factory.py bootstrap <input>`.
+5. Read `docs/unattended-operation.md` and `docs/migration-workflow.md`.
 
 Do not assume the reference target profile is selected. Derive required responsibilities from
 legacy evidence, compare alternatives, and obtain design approval before target code generation.

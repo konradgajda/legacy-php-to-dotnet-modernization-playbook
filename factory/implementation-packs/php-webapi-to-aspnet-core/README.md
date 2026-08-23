@@ -17,33 +17,42 @@ contracts, profiles, harnesses, and target-specific validators alongside this di
 
 ## Quick Start
 
-Run these commands from this implementation-pack directory:
+Run these commands from the playbook root. Keep both completed input files in the authorized
+migration workspace, not in this public repository:
 
 ```bash
+PACK=factory/implementation-packs/php-webapi-to-aspnet-core
+REQUEST=/absolute/path/to/authorized-workspace/migration-request.yaml
 INPUT=/absolute/path/to/authorized-workspace/migration-input.json
 TARGET=/absolute/path/to/target-repository
-python3 -m pip install --requirement requirements.txt
-cp templates/migration-input.example.json "$INPUT"
-python3 scripts/migration_factory.py validate "$INPUT"
-python3 scripts/migration_factory.py bootstrap "$INPUT"
-python3 scripts/migration_factory.py new-slice "$INPUT" \
+python3 -m pip install --requirement "$PACK/requirements.txt"
+cp factory/templates/migration-request-context.example.yaml "$REQUEST"
+cp "$PACK/templates/migration-input.example.json" "$INPUT"
+# Complete and review both files, then validate the owner contract before pack-specific input.
+python3 scripts/validate_request_context.py "$REQUEST" --check-paths
+python3 "$PACK/scripts/migration_factory.py" validate "$INPUT"
+python3 "$PACK/scripts/migration_factory.py" bootstrap "$INPUT"
+python3 "$PACK/scripts/migration_factory.py" new-slice "$INPUT" \
 	--id locations-read --method GET --route /locations --capability "Read locations"
-python3 scripts/validate_slice.py "$TARGET/migration/slices/locations-read" --phase scaffold
+python3 "$PACK/scripts/validate_slice.py" "$TARGET/migration/slices/locations-read" --phase scaffold
 # Characterize behavior, prove known-bad detection, compare designs, and obtain review.
-python3 scripts/validate_slice.py "$TARGET/migration/slices/locations-read" --phase design
-python3 scripts/migration_factory.py scaffold-target "$INPUT" --slice locations-read
+python3 "$PACK/scripts/validate_slice.py" "$TARGET/migration/slices/locations-read" --phase design
+python3 "$PACK/scripts/migration_factory.py" scaffold-target "$INPUT" --slice locations-read
 ```
 
 `bootstrap` creates or adopts an analysis workspace; it creates no target implementation projects.
 Automatic scaffolding is available only after the design gate approves an exact profile fit.
-Keep `migration-input.json` with the authorized migration workspace, not in this public playbook.
+The request context is the owner-level execution contract. `migration-input.json` supplies the
+pack-specific local endpoints, repositories, databases, fixtures, and harness and references the
+validated request ID, revision, and maximum phase.
 
 ## Method And Profile Relationship
 
 1. Follow the technology-agnostic kernel for risk, evidence, fit-gap, traceability, recovery, and learning.
 2. Use `profiles/php-legacy-source-v1.yaml` to discover and characterize the PHP source.
 3. Evaluate `profiles/aspnet-core-ef-v1.yaml` as `fit`, `adapt`, or `reject` after legacy analysis.
-4. Apply the [migration workflow](docs/migration-workflow.md) one capability slice at a time.
+4. Select an approved platform profile or record an explicit delivery handoff before release work.
+5. Apply the [migration workflow](docs/migration-workflow.md) one capability slice at a time.
 
 The bundled `aspnet-core-ef-v1` profile is the stricter Web API and EF specialization used by this
 pack. It does not silently replace the playbook's more general `aspnet-migration-v1` starter profile.
@@ -85,6 +94,8 @@ profile or control upgrade, and record adoption or an approved deferral for in-f
 | Asset | Purpose |
 | --- | --- |
 | `profiles/` | Bundled PHP source and ASP.NET Core Web API target profiles |
+| `../../platform-profiles/` | Optional organization-neutral delivery contracts, including Kubernetes with Helm |
+| `../../templates/migration-request-context.*` | Neutral owner request form and synthetic example |
 | `docs/architecture.md` | Evidence-led target architecture and ownership rules |
 | `docs/migration-workflow.md` | End-to-end capability-slice implementation sequence |
 | `docs/local-database-and-integration-workflow.md` | Local database-first, behavioral-test, container, and transitional-integration field workflow |
@@ -92,7 +103,7 @@ profile or control upgrade, and record adoption or an approved deferral for in-f
 | `docs/quality-and-security.md` | Code, parity, security, observability, and performance gates |
 | `docs/implementation-lessons.md` | Reusable controls derived from implementation evidence |
 | `docs/implementation-assessment.md` | Current strengths, gaps, ownership, and priorities |
-| `templates/` and `schemas/` | Migration input, design, evidence, quality, and lesson records |
+| `templates/` and `schemas/` | Pack-specific migration input, design, evidence, quality, and lesson records |
 | `scripts/migration_factory.py` | Input validation, bootstrap, slice creation, and approved scaffolding |
 | `scripts/validate_slice.py` | Scaffold, design, and completion evidence gates |
 | `scripts/validate_architecture.py` | ASP.NET Core dependency and anti-pattern checks |
@@ -110,6 +121,10 @@ or embed organization-specific Azure, Kubernetes, or other deployment definition
 Externally owned automation does not remove a quality requirement. The corresponding command and
 expected result must remain reproducible locally or through the approved enterprise service, with the
 owner and pending acceptance evidence visible until it is available.
+
+The optional [Kubernetes and Helm platform profile](../../platform-profiles/kubernetes-helm-v1/README.md)
+captures reusable delivery invariants without supplying private pipeline or environment input. Its
+presence is not platform approval; every migration records a workload-specific fit decision and owner.
 
 Follow the playbook's [publication safety rules](../../../docs/10-publication-safety.md) before
 publishing changes to the pack.

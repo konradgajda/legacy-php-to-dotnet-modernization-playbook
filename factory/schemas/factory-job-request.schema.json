@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.example/schemas/factory-job-request-v1.json",
+  "title": "Factory Job Request",
+  "type": "object",
+  "required": ["schemaVersion", "request", "job", "workspaces", "materials", "dataGovernance", "execution", "modelRouting", "tasks", "qualityGates", "approvals", "stopConditions", "outputs", "openDecisions"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "request": {
+      "type": "object",
+      "required": ["id", "title", "ownerRole", "createdAt", "requestedMode"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/nonEmptyString" },
+        "ownerRole": { "$ref": "#/$defs/id" },
+        "createdAt": { "type": "string", "format": "date" },
+        "requestedMode": { "enum": ["validate-only", "assisted", "bounded-overnight"] }
+      },
+      "additionalProperties": false
+    },
+    "job": {
+      "type": "object",
+      "required": ["type", "implementationPack", "objective", "deliverables", "successCriteria"],
+      "properties": {
+        "type": { "enum": ["modernization", "greenfield-website", "greenfield-application", "documentation", "analysis", "custom"] },
+        "implementationPack": {
+          "type": "object",
+          "required": ["id", "version", "status"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "version": { "$ref": "#/$defs/version" },
+            "status": { "enum": ["selected", "fit-gap"] },
+            "fitGapReference": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "objective": { "$ref": "#/$defs/nonEmptyString" },
+        "deliverables": { "$ref": "#/$defs/nonEmptyStringArray" },
+        "successCriteria": { "$ref": "#/$defs/nonEmptyStringArray" }
+      },
+      "additionalProperties": false
+    },
+    "workspaces": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["id", "role", "transport", "rootPath", "access", "isolation", "startingRevision"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "role": { "enum": ["source", "template", "target", "output", "evidence"] },
+          "transport": { "enum": ["local", "wsl", "ssh"] },
+          "hostAlias": { "type": "string" },
+          "rootPath": { "$ref": "#/$defs/nonEmptyString" },
+          "access": { "enum": ["read-only", "isolated-write"] },
+          "isolation": { "enum": ["none", "worktree", "copy"] },
+          "startingRevision": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "materials": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "workspaceId", "path", "authority", "classification", "cloudPolicy", "usageApprovalReference"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "type": { "enum": ["source-code", "content", "brand", "design", "template", "asset", "contract", "requirement", "test", "reference"] },
+          "workspaceId": { "$ref": "#/$defs/id" },
+          "path": { "$ref": "#/$defs/nonEmptyString" },
+          "authority": { "type": "integer", "minimum": 1 },
+          "classification": { "$ref": "#/$defs/classification" },
+          "cloudPolicy": { "$ref": "#/$defs/cloudPolicy" },
+          "usageApprovalReference": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "dataGovernance": {
+      "type": "object",
+      "required": ["highestClassification", "localProcessingApproved", "cloudPolicy", "productionDataAccess", "retentionDays", "approvalReference"],
+      "properties": {
+        "highestClassification": { "$ref": "#/$defs/classification" },
+        "localProcessingApproved": { "type": "boolean" },
+        "cloudPolicy": { "$ref": "#/$defs/cloudPolicy" },
+        "productionDataAccess": { "const": "forbidden" },
+        "retentionDays": { "type": "integer", "minimum": 1, "maximum": 3650 },
+        "approvalReference": { "$ref": "#/$defs/nonEmptyString" }
+      },
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "required": ["autonomyLevel", "maxTasks", "maxDurationMinutes", "maxRetriesPerTask", "cloudBudget", "allowedCommandPrefixes", "allowedWritePaths", "continueIndependentTasksAfterFailure", "prohibitedActions"],
+      "properties": {
+        "autonomyLevel": { "enum": ["read-only", "isolated-write", "external-draft"] },
+        "maxTasks": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "maxDurationMinutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+        "maxRetriesPerTask": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "cloudBudget": {
+          "type": "object",
+          "required": ["currency", "maxAmount"],
+          "properties": {
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+            "maxAmount": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "allowedCommandPrefixes": { "$ref": "#/$defs/nonEmptyStringArray" },
+        "allowedWritePaths": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" }, "uniqueItems": true },
+        "continueIndependentTasksAfterFailure": { "type": "boolean" },
+        "prohibitedActions": {
+          "type": "array",
+          "items": { "enum": ["merge", "history-rewrite", "deployment", "traffic-cutover", "production-data-write", "destructive-data-change", "contract-change", "secret-entry", "external-message", "external-publication", "permission-escalation"] },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "modelRouting": {
+      "type": "object",
+      "required": ["deterministicToolsFirst", "cloudEnabled", "selectionPolicy"],
+      "properties": {
+        "deterministicToolsFirst": { "type": "boolean" },
+        "cloudEnabled": { "type": "boolean" },
+        "selectionPolicy": { "$ref": "#/$defs/modelSelectionPolicy" }
+      },
+      "additionalProperties": false
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "risk", "modelRole", "requiredCapabilities", "dependsOn", "fileScope", "doneWhen"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "kind": { "enum": ["discover", "plan", "design", "implement", "verify", "review", "document", "publish-draft"] },
+          "risk": { "enum": ["low", "medium", "high"] },
+          "modelRole": { "$ref": "#/$defs/id" },
+          "requiredCapabilities": { "$ref": "#/$defs/idArray" },
+          "dependsOn": { "$ref": "#/$defs/idArrayAllowEmpty" },
+          "fileScope": { "$ref": "#/$defs/nonEmptyStringArray" },
+          "doneWhen": { "$ref": "#/$defs/nonEmptyStringArray" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "qualityGates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "required", "execution", "acceptanceCriteria"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "required": { "type": "boolean" },
+          "execution": { "enum": ["local-command", "external-handoff", "not-applicable"] },
+          "command": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" } },
+          "ownerRole": { "type": "string" },
+          "requestReference": { "type": "string" },
+          "reason": { "type": "string" },
+          "acceptanceCriteria": { "$ref": "#/$defs/nonEmptyStringArray" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "approvals": {
+      "type": "object",
+      "required": ["inputReviewed", "materialUsageApproved", "dataProcessingApproved", "cloudUseApproved", "isolatedWritesApproved", "qualityStrategyReviewed", "gateHarnessKnownBadDetected", "designDirectionApproved", "externalDraftApproved", "protectedActions"],
+      "properties": {
+        "inputReviewed": { "type": "boolean" },
+        "materialUsageApproved": { "type": "boolean" },
+        "dataProcessingApproved": { "type": "boolean" },
+        "cloudUseApproved": { "type": "boolean" },
+        "isolatedWritesApproved": { "type": "boolean" },
+        "qualityStrategyReviewed": { "type": "boolean" },
+        "gateHarnessKnownBadDetected": { "type": "boolean" },
+        "designDirectionApproved": { "type": "boolean" },
+        "externalDraftApproved": { "type": "boolean" },
+        "protectedActions": {
+          "type": "object",
+          "required": ["merge", "deployment", "externalPublication", "productionDataMutation", "contractChange", "destructiveChange"],
+          "properties": {
+            "merge": { "const": "human" },
+            "deployment": { "const": "human" },
+            "externalPublication": { "const": "human" },
+            "productionDataMutation": { "const": "human" },
+            "contractChange": { "const": "human" },
+            "destructiveChange": { "const": "human" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "stopConditions": { "$ref": "#/$defs/nonEmptyStringArray" },
+    "outputs": {
+      "type": "object",
+      "required": ["rootPath", "changesMode", "morningReport", "evidenceManifest", "auditLog", "requiredContents"],
+      "properties": {
+        "rootPath": { "$ref": "#/$defs/nonEmptyString" },
+        "changesMode": { "enum": ["none", "worktree", "draft-patch", "draft-pr"] },
+        "morningReport": { "$ref": "#/$defs/nonEmptyString" },
+        "evidenceManifest": { "$ref": "#/$defs/nonEmptyString" },
+        "auditLog": { "$ref": "#/$defs/nonEmptyString" },
+        "requiredContents": { "$ref": "#/$defs/nonEmptyStringArray" }
+      },
+      "additionalProperties": false
+    },
+    "openDecisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "question", "ownerRole", "status", "resolution", "fallback"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "question": { "$ref": "#/$defs/nonEmptyString" },
+          "ownerRole": { "$ref": "#/$defs/id" },
+          "status": { "enum": ["resolved", "non-blocking", "blocking"] },
+          "resolution": { "type": "string" },
+          "fallback": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$" },
+    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "nonEmptyStringArray": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/nonEmptyString" }, "uniqueItems": true },
+    "idArray": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+    "idArrayAllowEmpty": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+    "classification": { "enum": ["public", "internal", "confidential", "restricted"] },
+    "cloudPolicy": { "enum": ["forbidden", "metadata-only", "redacted", "approved"] },
+    "modelSelectionPolicy": {
+      "type": "object",
+      "required": ["mode", "preferredModelRef", "allowedFallbackModelRefs", "catalogPath", "catalogMaxAgeHours", "promotionHandling", "pricingFallback"],
+      "properties": {
+        "mode": { "enum": ["pinned", "preferred-first", "cost-optimized", "quality-first"] },
+        "preferredModelRef": { "$ref": "#/$defs/id" },
+        "allowedFallbackModelRefs": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+        "catalogPath": { "$ref": "#/$defs/nonEmptyString" },
+        "catalogMaxAgeHours": { "type": "integer", "minimum": 1, "maximum": 168 },
+        "promotionHandling": { "enum": ["ignore", "verified-active-only"] },
+        "pricingFallback": { "enum": ["stop", "use-base-cost", "use-preferred-model"] },
+        "maxCostWeightPerInvocation": { "type": "number", "exclusiveMinimum": 0 },
+        "preferredModelCondition": { "$ref": "#/$defs/preferredModelCondition" },
+        "taskOverrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["taskId", "mode", "preferredModelRef"],
+            "properties": {
+              "taskId": { "$ref": "#/$defs/id" },
+              "mode": { "enum": ["pinned", "preferred-first", "cost-optimized", "quality-first"] },
+              "preferredModelRef": { "$ref": "#/$defs/id" },
+              "maxCostWeightPerInvocation": { "type": "number", "exclusiveMinimum": 0 },
+              "preferredModelCondition": { "$ref": "#/$defs/preferredModelCondition" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "preferredModelCondition": {
+      "type": "object",
+      "required": ["promotionRef", "onInactive"],
+      "properties": {
+        "promotionRef": { "$ref": "#/$defs/id" },
+        "onInactive": { "enum": ["stop", "fallback", "reoptimize"] }
+      },
+      "additionalProperties": false
+    }
+  }
+}

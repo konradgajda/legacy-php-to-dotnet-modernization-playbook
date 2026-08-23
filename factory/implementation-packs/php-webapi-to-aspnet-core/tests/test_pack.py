@@ -13,6 +13,7 @@ from pathlib import Path
 PACK_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = PACK_ROOT / "scripts"
 PROFILE = PACK_ROOT / "profiles/aspnet-core-ef-v1.yaml"
+PLATFORM_PROFILE = PACK_ROOT.parents[1] / "platform-profiles/kubernetes-helm-v1/platform-profile.yaml"
 
 
 def load_script(name: str):
@@ -63,6 +64,24 @@ class ArchitectureProfileTests(unittest.TestCase):
 
 
 class FactoryControlTests(unittest.TestCase):
+    def test_pack_input_requires_request_context_traceability(self) -> None:
+        factory = load_script("migration_factory")
+        document = json.loads(
+            (PACK_ROOT / "templates/migration-input.example.json").read_text(encoding="utf-8")
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            document["legacyRepository"] = str(root / "legacy")
+            document["targetRepository"] = str(root / "target")
+            document["requestContext"]["path"] = str(root / "migration-request.yaml")
+            document["databases"][0]["composeFile"] = str(root / "compose.yaml")
+            document["linqPad"]["harnessDirectory"] = str(root / "harnesses")
+            document["inputData"][0]["location"] = str(root / "fixtures.json")
+            factory.validate_input(document, check_paths=False)
+            del document["requestContext"]
+            with self.assertRaises(factory.InputError):
+                factory.validate_input(document, check_paths=False)
+
     def test_bootstrap_control_copy_detects_same_version_drift(self) -> None:
         factory = load_script("migration_factory")
         with tempfile.TemporaryDirectory() as temporary:
@@ -71,6 +90,96 @@ class FactoryControlTests(unittest.TestCase):
             (target / "AGENTS.md").write_text("local drift\n", encoding="utf-8")
             with self.assertRaises(factory.InputError):
                 factory.copy_factory_controls(target)
+
+    def test_platform_profile_records_safe_delivery_invariants(self) -> None:
+        import yaml
+
+        document = yaml.safe_load(PLATFORM_PROFILE.read_text(encoding="utf-8"))
+        self.assertEqual("platform", document["profile"]["type"])
+        self.assertTrue(document["selection"]["requires_organization_approval"])
+        self.assertEqual("immutable_container_image", document["artifact_contract"]["unit"])
+        self.assertIn(
+            "Do not treat Helm rollback as database rollback or data recovery.",
+            document["rollback_and_recovery"]["rules"],
+        )
+
+    def test_selected_platform_requires_version_and_fit(self) -> None:
+        validator = load_script("validate_slice")
+        errors: list[str] = []
+        validator.validate_platform_selection(
+            {
+                "decision": "selected",
+                "selectedProfile": "kubernetes-helm-v1",
+                "selectedProfileVersion": "",
+                "profileFit": "",
+                "owner": "Platform owner",
+                "reason": "Approved delivery target",
+                "reviewed": True,
+            },
+            [],
+            errors,
+        )
+        self.assertTrue(any("selectedProfileVersion" in error for error in errors))
+        self.assertTrue(any("profileFit" in error for error in errors))
+
+    def test_factory_metrics_capture_bounded_run_usage(self) -> None:
+        validator = load_script("validate_slice")
+        metrics = json.loads(
+            (PACK_ROOT / "templates/factory-metrics.json").read_text(encoding="utf-8")
+        )
+        metrics.update(
+            {
+                "sliceId": "orders-read",
+                "requestContext": {"id": "example-run", "revision": "rev-1"},
+                "profileDecision": "fit",
+                "durationMinutes": {
+                    "discovery": 1,
+                    "design": 2,
+                    "implementation": 3,
+                    "parityRepair": 0,
+                },
+                "mismatchesFound": 0,
+                "manualInterventions": 0,
+                "rulesOverridden": 0,
+                "validatorFalsePositives": 0,
+                "escapedDefects": 0,
+                "autonomousRun": {
+                    "elapsedMinutes": 30,
+                    "completedTasks": 2,
+                    "failedTasks": 0,
+                    "blockedTasks": 0,
+                    "retries": 0,
+                    "localWorkerInvocations": 3,
+                    "cloudSupervisorInvocations": 1,
+                    "cloudInputTokens": 100,
+                    "cloudOutputTokens": 50,
+                    "cloudCost": {"currency": "EUR", "amount": 0.25},
+                    "humanReviewMinutes": 5,
+                    "stopReason": "completed",
+                    "firstPassAccepted": True,
+                },
+            }
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            slice_directory = Path(temporary)
+            (slice_directory / "factory-metrics.json").write_text(
+                json.dumps(metrics), encoding="utf-8"
+            )
+            (slice_directory / "design-review.json").write_text(
+                json.dumps(
+                    {
+                        "requestContext": {
+                            "id": "example-run",
+                            "revision": "rev-1",
+                            "maximumPhase": "review-ready",
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            errors: list[str] = []
+            validator.validate_factory_metrics(slice_directory, errors)
+            self.assertEqual([], errors)
 
 
 class EvidenceReceiptTests(unittest.TestCase):
@@ -84,7 +193,7 @@ class EvidenceReceiptTests(unittest.TestCase):
                     {
                         "architecture": {
                             "selectedProfile": "aspnet-core-ef-v1",
-                            "selectedProfileVersion": "1.1.0",
+                            "selectedProfileVersion": "1.2.0",
                         }
                     }
                 ),

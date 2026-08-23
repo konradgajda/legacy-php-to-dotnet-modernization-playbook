@@ -19,6 +19,8 @@ IMPLEMENTATION_PACK_PATH = (
 PACK_SOURCE_PROFILE_PATH = IMPLEMENTATION_PACK_PATH / "profiles/php-legacy-source-v1.yaml"
 PACK_TARGET_PROFILE_PATH = IMPLEMENTATION_PACK_PATH / "profiles/aspnet-core-ef-v1.yaml"
 PACK_MANIFEST_PATH = IMPLEMENTATION_PACK_PATH / "pack.json"
+PLATFORM_PROFILE_PATH = ROOT / "factory/platform-profiles/kubernetes-helm-v1/platform-profile.yaml"
+RUNTIME_PROFILE_ROOT = ROOT / "factory/runtime-profiles/hybrid-wsl-v1"
 
 REQUIRED_FILES = (
     ROOT / "AGENTS.md",
@@ -34,7 +36,27 @@ REQUIRED_FILES = (
     ROOT / "templates/migration-traceability-matrix.md",
     ROOT / "templates/migration-learning-record.md",
     ROOT / "factory/README.md",
+    ROOT / "factory/schemas/migration-request-context.schema.json",
+    ROOT / "factory/schemas/factory-job-request.schema.json",
+    ROOT / "factory/schemas/model-catalog.schema.json",
+    ROOT / "factory/templates/migration-request-context.example.yaml",
+    ROOT / "factory/templates/migration-request-context.md",
+    ROOT / "factory/templates/factory-job-request.md",
+    ROOT / "factory/templates/factory-job-request.website.example.yaml",
+    ROOT / "factory/tests/test_request_context.py",
     PROFILE_PATH,
+    PLATFORM_PROFILE_PATH,
+    ROOT / "factory/platform-profiles/kubernetes-helm-v1/README.md",
+    RUNTIME_PROFILE_ROOT / "runtime-profile.yaml",
+    RUNTIME_PROFILE_ROOT / "README.md",
+    RUNTIME_PROFILE_ROOT / ".env.example",
+    RUNTIME_PROFILE_ROOT / "compose.yaml",
+    RUNTIME_PROFILE_ROOT / "controller/Dockerfile",
+    RUNTIME_PROFILE_ROOT / "controller/factory_controller.py",
+    RUNTIME_PROFILE_ROOT / "controller/model_router.py",
+    RUNTIME_PROFILE_ROOT / "model-catalog.example.yaml",
+    RUNTIME_PROFILE_ROOT / "worker/factory_worker.py",
+    ROOT / "factory/tests/test_hybrid_runtime.py",
     ROOT / "factory/profiles/aspnet-migration-v1/dependency-rules.md",
     COMPATIBILITY_RULES_PATH,
     ROOT / "factory/templates/dotnet-migration-solution/GoldenMigration.sln",
@@ -61,9 +83,13 @@ REQUIRED_FILES = (
     IMPLEMENTATION_PACK_PATH / "templates/factory-metrics.json",
     IMPLEMENTATION_PACK_PATH / "target-controls/AGENTS.md",
     IMPLEMENTATION_PACK_PATH / "target-controls/.github/copilot-instructions.md",
+    ROOT / "factory/implementation-packs/greenfield-website-v1/pack.json",
+    ROOT / "factory/implementation-packs/greenfield-website-v1/README.md",
     ROOT / ".github/skills/php-dotnet-migration/SKILL.md",
     ROOT / ".github/agents/php-dotnet-migrator.agent.md",
     ROOT / "scripts/validate_publication.py",
+    ROOT / "scripts/validate_request_context.py",
+    ROOT / "scripts/validate_factory_job.py",
 )
 
 MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\((?P<target>[^)]+)\)")
@@ -407,6 +433,126 @@ def validate_implementation_pack(errors: list[str]) -> None:
             "aspnet-core-ef-v1.yaml: scaffolding.required_components must define the structural Web API minimum"
         )
 
+    platform_selection = require_mapping(
+        target_document.get("platform_selection"),
+        "aspnet-core-ef-v1.yaml: platform_selection",
+        errors,
+    )
+    references = platform_selection.get("compatible_reference_profiles")
+    if not isinstance(references, list) or not references:
+        errors.append(
+            "aspnet-core-ef-v1.yaml: platform_selection.compatible_reference_profiles must be non-empty"
+        )
+    else:
+        for reference in references:
+            if not isinstance(reference, dict):
+                errors.append("aspnet-core-ef-v1.yaml: platform profile reference must be a mapping")
+                continue
+            relative = reference.get("path")
+            if not isinstance(relative, str) or not (
+                PACK_TARGET_PROFILE_PATH.parent / relative
+            ).resolve().is_file():
+                errors.append(
+                    f"aspnet-core-ef-v1.yaml: platform profile path not found: {relative}"
+                )
+
+
+def validate_platform_profile(errors: list[str]) -> None:
+    document = require_mapping(
+        load_yaml(PLATFORM_PROFILE_PATH, errors),
+        str(PLATFORM_PROFILE_PATH),
+        errors,
+    )
+    profile = require_mapping(
+        document.get("profile"),
+        "kubernetes-helm-v1.yaml: profile",
+        errors,
+    )
+    if profile.get("id") != "kubernetes-helm-v1":
+        errors.append("kubernetes-helm-v1.yaml: profile.id must be kubernetes-helm-v1")
+    if profile.get("type") != "platform":
+        errors.append("kubernetes-helm-v1.yaml: profile.type must be platform")
+    for field in ("version", "kernel_compatibility", "status", "description"):
+        if not profile.get(field):
+            errors.append(f"kubernetes-helm-v1.yaml: profile.{field} is required")
+
+    selection = require_mapping(
+        document.get("selection"),
+        "kubernetes-helm-v1.yaml: selection",
+        errors,
+    )
+    if set(selection.get("outcomes", [])) != {"fit", "adapt", "reject"}:
+        errors.append("kubernetes-helm-v1.yaml: selection.outcomes must be fit, adapt, reject")
+    if selection.get("requires_organization_approval") is not True:
+        errors.append("kubernetes-helm-v1.yaml: organization approval must be required")
+
+    required_sections = (
+        "artifact_contract",
+        "continuous_integration",
+        "helm_contract",
+        "configuration_and_secrets",
+        "release",
+        "rollback_and_recovery",
+    )
+    for section in required_sections:
+        if not isinstance(document.get(section), dict) or not document[section]:
+            errors.append(f"kubernetes-helm-v1.yaml: {section} must be a non-empty mapping")
+    if not isinstance(document.get("required_evidence"), list) or not document["required_evidence"]:
+        errors.append("kubernetes-helm-v1.yaml: required_evidence must be a non-empty list")
+
+
+def validate_runtime_profile(errors: list[str]) -> None:
+    path = RUNTIME_PROFILE_ROOT / "runtime-profile.yaml"
+    document = require_mapping(load_yaml(path, errors), str(path), errors)
+    profile = require_mapping(document.get("profile"), "hybrid-wsl-v1.yaml: profile", errors)
+    expected = {
+        "id": "hybrid-wsl-v1",
+        "type": "factory-runtime",
+        "automation_stage": "assisted-factory",
+    }
+    for field, value in expected.items():
+        if profile.get(field) != value:
+            errors.append(f"hybrid-wsl-v1.yaml: profile.{field} must be {value}")
+    for field in ("version", "status"):
+        if not profile.get(field):
+            errors.append(f"hybrid-wsl-v1.yaml: profile.{field} is required")
+
+    topology = require_mapping(
+        document.get("topology"), "hybrid-wsl-v1.yaml: topology", errors
+    )
+    for plane in ("control_plane", "execution_plane"):
+        value = require_mapping(
+            topology.get(plane), f"hybrid-wsl-v1.yaml: topology.{plane}", errors
+        )
+        if not isinstance(value.get("responsibilities"), list) or not value["responsibilities"]:
+            errors.append(f"hybrid-wsl-v1.yaml: topology.{plane}.responsibilities must be non-empty")
+
+    model_routing = require_mapping(
+        document.get("model_routing"), "hybrid-wsl-v1.yaml: model_routing", errors
+    )
+    required_modes = {"pinned", "preferred-first", "cost-optimized", "quality-first"}
+    if set(model_routing.get("selection_modes", [])) != required_modes:
+        errors.append("hybrid-wsl-v1.yaml: model_routing.selection_modes is incomplete")
+    catalog = require_mapping(
+        model_routing.get("catalog"), "hybrid-wsl-v1.yaml: model_routing.catalog", errors
+    )
+    if catalog.get("stale_default") != "stop":
+        errors.append("hybrid-wsl-v1.yaml: stale model catalog must stop by default")
+
+    security = require_mapping(
+        document.get("security"), "hybrid-wsl-v1.yaml: security", errors
+    )
+    invariants = security.get("invariants")
+    if not isinstance(invariants, list) or len(invariants) < 5:
+        errors.append("hybrid-wsl-v1.yaml: security.invariants must define the trust boundary")
+    promotion = require_mapping(
+        document.get("promotion"), "hybrid-wsl-v1.yaml: promotion", errors
+    )
+    if not promotion.get("current_limit") or not isinstance(
+        promotion.get("required_exit_evidence"), list
+    ):
+        errors.append("hybrid-wsl-v1.yaml: promotion limit and exit evidence are required")
+
 
 def link_target(raw_target: str) -> str:
     target = raw_target.strip()
@@ -453,6 +599,8 @@ def main() -> int:
     validate_profile(errors)
     validate_compatibility_rules(errors)
     validate_implementation_pack(errors)
+    validate_platform_profile(errors)
+    validate_runtime_profile(errors)
     validate_markdown_links(errors)
     validate_mermaid_theme_safety(errors)
 

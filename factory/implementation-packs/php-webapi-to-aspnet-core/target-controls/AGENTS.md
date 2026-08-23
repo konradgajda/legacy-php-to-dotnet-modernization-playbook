@@ -45,8 +45,10 @@ factory such as `Customer.FromDto(dto)`.
 Add a reproducing test before fixing a discovered mismatch. Keep changes slice-sized and do
 not mix generated EF output, behavioral changes, and unrelated cleanup.
 
-Use `migration-input.json` and the `php-dotnet-migration` skill for agent-executed work after the
-human-governed design and safety gates pass. Run local
+Use the validated migration request context, its linked `migration-input.json`, and the
+`php-dotnet-migration` skill for agent-executed work after the human-governed design and safety
+gates pass. Do not exceed the request's phase, task, path, command, model, cost, retry, or time
+limits. Run local
 Docker databases and both APIs only from declared commands. LINQPad harnesses are executable
 specifications and permanent regression assets: cover happy and unhappy behavior, run a known-bad
 comparator self-test, persist JSON evidence, compare source/result database state, and restore

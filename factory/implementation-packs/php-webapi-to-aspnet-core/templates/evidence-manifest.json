@@ -1,6 +1,11 @@
 {
   "schemaVersion": 2,
   "sliceId": "TODO_REQUIRED",
+  "requestContext": {
+    "id": "TODO_REQUIRED",
+    "revision": "TODO_REQUIRED",
+    "maximumPhase": "TODO_REQUIRED"
+  },
   "sourceRevision": "TODO_REQUIRED",
   "targetRevision": "TODO_REQUIRED",
   "fixtureRevision": "TODO_REQUIRED",

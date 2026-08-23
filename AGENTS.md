@@ -2,7 +2,9 @@
 
 This is a public, organization-neutral modernization playbook. Keep examples synthetic and follow [Publication Safety](docs/10-publication-safety.md).
 
-Treat `docs/00-technology-agnostic-core.md` as the stable method and `factory/README.md` as the source/target profile contract. Apply technology-specific instructions only when that profile is selected; do not generalize ASP.NET Core rules to unrelated target stacks.
+Treat `docs/00-technology-agnostic-core.md` as the stable method and `factory/README.md` as the
+request-context and profile contract. Apply technology-specific instructions only when that profile
+is selected; do not generalize ASP.NET Core rules to unrelated target stacks.
 
 For a PHP HTTP API to ASP.NET Core migration, use the executable implementation pack under
 `factory/implementation-packs/php-webapi-to-aspnet-core/` and load the `php-dotnet-migration`

@@ -1,12 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://local.example/schemas/php-dotnet-migration-input-v1.json",
+  "$id": "https://local.example/schemas/php-dotnet-migration-input-v2.json",
   "title": "PHP-to-.NET migration factory input",
   "type": "object",
   "required": [
     "schemaVersion",
     "migrationId",
     "solutionName",
+    "requestContext",
     "legacyRepository",
     "targetRepository",
     "legacyApi",
@@ -16,10 +17,21 @@
     "safety"
   ],
   "properties": {
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": { "const": 2 },
     "migrationId": { "type": "string", "pattern": "^[a-z][a-z0-9-]+$" },
     "solutionName": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9.]+$" },
     "targetFramework": { "type": "string", "default": "net10.0" },
+    "requestContext": {
+      "type": "object",
+      "required": ["path", "requestId", "revision", "maximumPhase"],
+      "properties": {
+        "path": { "type": "string" },
+        "requestId": { "type": "string", "pattern": "^[a-z][a-z0-9-]+$" },
+        "revision": { "type": "string", "minLength": 1 },
+        "maximumPhase": { "enum": ["discovery", "test-design", "design", "implementation", "review-ready"] }
+      },
+      "additionalProperties": false
+    },
     "legacyRepository": { "type": "string" },
     "targetRepository": { "type": "string" },
     "legacyApi": { "$ref": "#/$defs/api" },

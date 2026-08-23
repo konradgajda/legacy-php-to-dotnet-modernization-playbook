@@ -1,6 +1,10 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "sliceId": "TODO_REQUIRED",
+  "requestContext": {
+    "id": "TODO_REQUIRED",
+    "revision": "TODO_REQUIRED"
+  },
   "profileDecision": "TODO_REQUIRED",
   "durationMinutes": {
     "discovery": null,
@@ -12,5 +16,23 @@
   "manualInterventions": null,
   "rulesOverridden": null,
   "validatorFalsePositives": null,
-  "escapedDefects": null
+  "escapedDefects": null,
+  "autonomousRun": {
+    "elapsedMinutes": null,
+    "completedTasks": null,
+    "failedTasks": null,
+    "blockedTasks": null,
+    "retries": null,
+    "localWorkerInvocations": null,
+    "cloudSupervisorInvocations": null,
+    "cloudInputTokens": null,
+    "cloudOutputTokens": null,
+    "cloudCost": {
+      "currency": "TODO_REQUIRED",
+      "amount": null
+    },
+    "humanReviewMinutes": null,
+    "stopReason": "TODO_REQUIRED",
+    "firstPassAccepted": null
+  }
 }

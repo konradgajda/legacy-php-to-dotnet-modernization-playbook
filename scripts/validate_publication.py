@@ -11,6 +11,7 @@ from typing import Pattern
 
 EXCLUDED_DIRECTORIES = {
     ".git",
+    ".venv",
     ".vs",
     ".vscode",
     "TestResults",
@@ -36,6 +37,12 @@ BUILT_IN_RULES: tuple[tuple[str, Pattern[str]], ...] = (
     ("Private key material", re.compile(r"-----BEGIN (?:EC |OPENSSH |RSA )?PRIVATE KEY-----")),
     ("GitHub token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b")),
     ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+)
+
+# Exact, public container-internal paths are not workstation identities. Keep this
+# list narrow so a real user home path is still rejected by the built-in rule.
+PUBLIC_RUNTIME_PATHS: tuple[Pattern[str], ...] = (
+    re.compile("/" + r"home/node/\.n8n(?:[/\s:]|$)"),
 )
 
 
@@ -76,8 +83,11 @@ def find_violations(root: Path, deny_terms: list[str]) -> list[str]:
     for path, text in iter_text_files(root):
         relative = path.relative_to(root)
         for line_number, line in enumerate(text.splitlines(), start=1):
+            publication_line = line
+            for allowed_path in PUBLIC_RUNTIME_PATHS:
+                publication_line = allowed_path.sub("<public-runtime-path>", publication_line)
             for rule_name, pattern in BUILT_IN_RULES:
-                if pattern.search(line):
+                if pattern.search(publication_line):
                     violations.append(f"{relative}:{line_number}: {rule_name}")
             for term, pattern in deny_patterns:
                 if pattern.search(line):

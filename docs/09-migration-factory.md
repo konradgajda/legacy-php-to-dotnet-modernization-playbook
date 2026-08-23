@@ -44,18 +44,20 @@ flowchart LR
 
 ## Technology-Agnostic Factory Design
 
-Keep the factory in four versioned layers:
+Keep the factory in five versioned layers:
 
 | Layer | Contains | Changes when |
 | --- | --- | --- |
 | Migration kernel | Risk classification, stable IDs, evidence, fit-gap, gates, rollout, recovery, governance, and learning | The organization improves its modernization method |
 | Source profile | Discovery extractors, behavior probes, source semantics, and source-specific risk rules | A source language, framework, platform, or product changes |
-| Target profile | Architecture, golden solution, dependencies, deployment, implementation conventions, and validators | A target stack or approved architecture changes |
+| Target profile | Application architecture, golden solution, dependencies, implementation conventions, and validators | A target stack or approved architecture changes |
+| Platform profile | Artifact, configuration, deployment, promotion, rollback, and operational evidence contract | An approved hosting or delivery platform changes |
 | Implementation pack | Executable workflow, schemas, templates, harnesses, generators, and specialized validators for one workload pairing | The source/target combination or workload contract changes |
 
-Migration slices select one kernel version, source-profile version, target-profile version, and,
-when used, implementation-pack version. This makes lessons attributable and allows another
-technology pair or workload to reuse the method without inheriting PHP HTTP API or ASP.NET Core assumptions.
+Migration slices select one kernel version, source-profile version, target-profile version,
+optional platform-profile version, and, when used, implementation-pack version. This makes lessons
+attributable and allows another technology pair, platform, or workload to reuse the method without
+inheriting PHP HTTP API, ASP.NET Core, or one organization's delivery assumptions.
 
 See [Technology-Agnostic Modernization Core](00-technology-agnostic-core.md).
 
@@ -91,9 +93,71 @@ A target profile defines approved choices so each migration does not redesign th
   and evidence expected from an externally owned platform profile.
 - Required security and compliance controls.
 
-Version target profiles. Existing migrations should record which version produced their artifacts.
+Version target profiles. Existing migrations should record which version produced their application artifacts.
 Do not force one organization's Azure, Kubernetes, pipeline, or service-management choices into a
 technology target profile. Keep platform realization selectable and record its owner and evidence.
+
+## Platform Profiles
+
+A platform profile is a versioned delivery contract, not a copied pipeline. It defines how an
+approved platform accepts an application artifact and produces controlled deployment evidence. A
+useful profile covers immutable artifact provenance, configuration and secret references, packaging,
+manifest validation, policy checks, health semantics, rollout, promotion, rollback, recovery
+boundaries, approvals, and ownership.
+
+Keep private environment and infrastructure input in an authorized repository. The public factory
+may provide neutral validators, empty templates, and synthetic examples, but it must not publish
+internal pipeline libraries, service connections, hosts, registries, cluster names, namespaces,
+vaults, topology, or completed values. Select a platform profile as `fit`, `adapt`, or `reject` and
+record unresolved capabilities as fit-gaps or delivery handoffs.
+
+## Request Context and Bounded Autonomy
+
+Do not start a factory run from an unstructured prompt. A versioned migration request context binds
+owner intent to executable boundaries:
+
+- Measurable outcome, scope, exclusions, business domains, and value targets.
+- Workspace roots, starting revisions, read/write permissions, and allowed paths.
+- Kernel, source, target, platform, and implementation-pack versions.
+- Authoritative sources with revision, precedence, classification, and cloud policy.
+- Local-worker and cloud-supervisor roles, attempt limits, escalation triggers, and cost budget.
+- A small dependency-aware task list with file scope, risk, phase limit, and falsifiable completion.
+- Deterministic gates, protected human decisions, stop conditions, and morning-report contents.
+
+The request context sits above pack-specific technical input. This keeps the owner contract stable
+while HTTP, UI, event, batch, or data packs define their own local endpoints, harnesses, databases,
+and commands. Every slice and evidence receipt records the request ID and revision.
+
+Bounded autonomy has four practical envelopes:
+
+| Envelope | Allowed outcome | Human boundary |
+| --- | --- | --- |
+| Read-only | Inventory, analysis, specifications, and plans | Any write |
+| Isolated write | Changes, builds, and tests in an approved worktree | Merge and external effects |
+| External draft | Approved draft patch, backlog item, or draft pull request | Publication or acceptance |
+| Protected action | Merge, deployment, cutover, production data, secrets, and destructive change | Always performed or approved by a person |
+
+Hybrid model routing does not make one model the source of truth. A local worker handles bounded,
+repeatable work permitted by data policy; a cloud supervisor handles approved planning, ambiguity,
+review, or difficult diagnosis. Builds, tests, analyzers, diffs, and benchmarks establish facts.
+Business ambiguity, contract changes, destructive operations, and new authority return to the owner.
+
+The same runtime may execute a non-migration delivery job through the versioned Factory Job Request,
+but the migration method does not silently become a website method. A greenfield website selects a
+separate implementation pack for material authority, template licensing, design direction,
+accessibility, visual regression, and publication controls. Its source materials and completed
+request remain in the private execution workspace.
+
+Model routing is a governed runtime decision. The owner can pin or prefer a model globally or for
+one task, permit capability-constrained fallbacks, or request cost/quality optimization. Current
+provider model identifiers, normalized prices, and promotions live in a private catalog with an
+observation time, expiry, and source reference. Only a verified promotion inside its explicit time
+window changes effective cost; stale pricing follows the declared fallback and should normally stop
+an unattended run. Every receipt records the resolved model, catalog revision, effective price,
+promotion, usage, and actual reported cost.
+When a preferred model is justified only by a promotion, bind that preference to the promotion ID
+and declare whether expiry stops, falls back, or re-optimizes the next task. Promotion windows are
+explicit one-off intervals, not inferred recurring calendar rules.
 
 ## Make Architecture an Executable Contract
 
@@ -243,6 +307,10 @@ factory/
     aspnet-migration-v1/
       target-profile.yaml
       dependency-rules.md
+  platform-profiles/
+    kubernetes-helm-v1/
+      platform-profile.yaml
+      README.md
   templates/
     dotnet-migration-solution/
       GoldenMigration.sln
@@ -332,6 +400,29 @@ Never use velocity metrics to pressure teams into accepting unexplained behavior
 
 Start at level 2. Automate only after the manual process has produced a stable, reviewed pattern.
 
+## Factory Automation Roadmap
+
+Organizational maturity and automation capability are related but distinct. Build unattended
+execution through these evidence-based stages:
+
+| Stage | Capability | Exit criterion |
+| --- | --- | --- |
+| 0. Codified method | One source of truth for profiles, golden slices, evidence, compatibility, and lessons | Another developer or agent can produce a conforming slice without oral architecture instructions |
+| 1. Manual factory | Project/request manifest, discovery, harness CLI, architecture tests, before/after report, human-triggered agent | The process is repeatable while a person starts every step |
+| 2. Assisted factory | State orchestration, version-aware retrieval, controlled tools, local/cloud routing, one worktree | One bounded task reaches an evidence pack automatically without merge |
+| 3. Bounded overnight | Time/cost/retry budgets, stop conditions, several independent tasks, audit log, morning report | Repeated overnight runs have a high accepted-output rate and no uncontrolled action |
+| 4. Parallel factory | Dependency-aware scheduling, multiple worktrees, independent verification, conflict detection, model budgets | Parallel work lowers lead time without increasing rework or integration conflicts |
+| 5. Productized factory | Multiple technology/workload profiles, portfolio metrics, historical estimation, reusable discovery packs, governed delivery integration | A new migration or delivery job adopts the runtime without importing assumptions from another pack |
+
+Do not skip stages by buying a larger model. Advancement requires measured accepted output, bounded
+risk, deterministic evidence, and lower human effort per accepted slice.
+
+The reference [Hybrid WSL Factory Runtime](../factory/runtime-profiles/hybrid-wsl-v1/README.md)
+implements the first Stage 2 control slice: request admission, dependency-aware task state,
+local/cloud route selection, retry and cost accounting, append-only audit events, an n8n queue-mode
+control plane, optional local model serving, and a deterministic execution-plane gate worker. It
+does not yet authorize unattended implementation or make n8n, RAG, or an LLM a source of truth.
+
 ## Starter Status and Next Backlog
 
 This repository now includes:
@@ -343,14 +434,20 @@ This repository now includes:
 - Standard application, endpoint, workload, checklist, and traceability templates.
 - A Python validator and CI workflow for YAML, required assets, local links, the golden build, and architecture checks.
 - A canonical comparison specification.
+- A validated owner request context and hybrid WSL assisted-runtime pilot.
+- A workload-neutral Factory Job Request, synthetic greenfield-website contract pilot, and
+  deterministic preferred/cost/quality model router with expiring promotion data.
 
 The next factory backlog is:
 
-1. Define and validate the intermediate migration model schema.
-2. Build read-only extractors for routes, dependencies, schema metadata, jobs, queues, and files.
-3. Implement the reusable canonical HTTP comparator described in Phase 5B.
-4. Make fit-gap and approved-deviation records machine-readable and validated.
-5. Add deterministic publication-safety and secret-scanning jobs to CI.
-6. Build a generator that instantiates and renames the golden solution without changing its dependency graph.
-7. Extend architecture validation from the golden solution to generated target solutions.
-8. Pilot the factory on one small representative application slice and measure rework before scaling.
+1. Complete one synthetic end-to-end assisted run through controller, agent adapter, worktree, gates,
+   evidence, and morning report.
+2. Add least-privilege local and GitHub Copilot CLI adapters without `--allow-all`, discover the
+   account-visible model palette, and refresh the private price catalog before each run.
+3. Define and validate the intermediate migration model schema.
+4. Build read-only extractors for routes, dependencies, schema metadata, jobs, queues, and files.
+5. Implement the reusable canonical HTTP comparator described in Phase 5B.
+6. Make fit-gap and approved-deviation records machine-readable and validated.
+7. Build a generator that instantiates and renames the golden solution without changing its dependency graph.
+8. Pilot the factory on one private representative application slice and measure accepted output,
+   token cost, elapsed time, and human rework before enabling bounded overnight execution.

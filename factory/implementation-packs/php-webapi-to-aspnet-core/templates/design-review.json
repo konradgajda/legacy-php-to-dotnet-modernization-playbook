@@ -2,6 +2,11 @@
   "schemaVersion": 1,
   "sliceId": "TODO_REQUIRED",
   "status": "proposed",
+  "requestContext": {
+    "id": "TODO_REQUIRED",
+    "revision": "TODO_REQUIRED",
+    "maximumPhase": "TODO_REQUIRED"
+  },
   "legacyAnalysis": {
     "complete": false,
     "evidenceRevision": "TODO_REQUIRED",
@@ -25,6 +30,15 @@
     "increments": [],
     "dependencies": [],
     "risks": [],
+    "reviewed": false
+  },
+  "platform": {
+    "decision": "TODO_REQUIRED",
+    "selectedProfile": "",
+    "selectedProfileVersion": "",
+    "profileFit": "",
+    "owner": "TODO_REQUIRED",
+    "reason": "TODO_REQUIRED",
     "reviewed": false
   },
   "deferredCapabilities": [],

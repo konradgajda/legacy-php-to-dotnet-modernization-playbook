@@ -1,0 +1,94 @@
+schema_version: 1
+
+profile:
+  id: kubernetes-helm-v1
+  type: platform
+  version: 1.0.0
+  kernel_compatibility: 1.x
+  status: reference
+  description: Organization-neutral delivery contract for containerized workloads deployed to Kubernetes with Helm.
+
+selection:
+  timing: during_target_design_before_release_implementation
+  outcomes: [fit, adapt, reject]
+  requires_organization_approval: true
+  rules:
+    - Select this profile only when Kubernetes and Helm are approved for the target workload.
+    - Record the platform owner and every externally owned delivery capability.
+    - Treat missing identity, networking, storage, policy, or secret-management support as a fit-gap.
+    - Keep organization-specific pipeline implementations and environment identifiers outside the public playbook.
+
+artifact_contract:
+  unit: immutable_container_image
+  requirements:
+    - Build the deployable image once for a release candidate.
+    - Identify the image by immutable digest and retain its human-readable version.
+    - Promote the same digest through every environment; do not rebuild during promotion.
+    - Record source revision, build identity, image digest, chart version, and dependency lock state.
+
+continuous_integration:
+  required_checks:
+    - locked dependency restore
+    - strict release build
+    - unit, architecture, contract, and applicable integration tests
+    - dependency, vulnerability, license, and secret scans
+    - container build and image scan
+    - Helm lint and deterministic render for every selected environment
+    - schema and policy validation of rendered Kubernetes manifests
+    - rejection of unresolved configuration tokens and mutable production image tags
+
+helm_contract:
+  configuration_layers:
+    - chart defaults containing no environment credentials or internal topology
+    - reviewed environment-specific non-secret values
+    - secret references resolved through the approved platform mechanism
+    - release-time immutable image digest and version
+  required_workload_controls:
+    - non-root execution and least privilege
+    - disabled service-account token mounting unless explicitly required
+    - resource requests and limits
+    - startup, readiness, and liveness probes that match implemented application endpoints
+    - rolling-update or approved alternative strategy
+    - configuration change detection that triggers a controlled rollout
+  validation_commands:
+    - helm lint <chart> --values <environment-values>
+    - helm template <release> <chart> --values <environment-values> --set <immutable-image-reference>
+    - <schema-and-policy-validator> <rendered-manifest>
+
+configuration_and_secrets:
+  rules:
+    - Keep non-secret application settings separate from secrets.
+    - Reference secrets from the approved secret store; never commit secret values.
+    - Fail the release when required settings, secret references, or substitutions are unresolved.
+    - Record configuration and secret-reference versions without recording secret values.
+    - Treat environment names, hosts, registries, clusters, namespaces, and identity resources as owner-supplied private input.
+
+release:
+  required_stages:
+    - validate release inputs and approvals
+    - render and validate the exact release manifest
+    - deploy atomically or use an approved transactional equivalent
+    - wait for workload rollout and readiness
+    - verify externally reachable health and a risk-based smoke scenario
+    - record evidence before promotion
+  promotion_rules:
+    - Promotion order, approvals, and separation of duties are owner-defined and recorded.
+    - Every promotion uses the same image digest and reviewed chart content.
+    - A failed verification blocks later environments.
+    - Production promotion requires an explicit rollback decision and an accountable owner.
+
+rollback_and_recovery:
+  rules:
+    - Define and test application rollback before the first production promotion.
+    - Preserve the previously verified release and configuration references.
+    - Do not treat Helm rollback as database rollback or data recovery.
+    - Verify schema compatibility, one-writer rules, reconciliation, backup, and restore separately.
+
+required_evidence:
+  - selected profile ID, version, fit decision, owner, and approval
+  - source revision, image version and digest, chart version, and rendered-manifest hash
+  - CI check results and scan summaries
+  - per-environment deployment identity, approval, rollout status, and health evidence
+  - rollback rehearsal or approved recovery evidence
+  - unresolved handoffs, exceptions, expiry dates, and risk owners
+

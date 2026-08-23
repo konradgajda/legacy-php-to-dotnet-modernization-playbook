@@ -1,0 +1,267 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[2]
+WEBSITE_EXAMPLE = ROOT / "factory/templates/factory-job-request.website.example.yaml"
+CATALOG_EXAMPLE = ROOT / "factory/runtime-profiles/hybrid-wsl-v1/model-catalog.example.yaml"
+
+
+def load_module(name: str, path: Path):
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class FactoryJobTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.validator = load_module(
+            "factory_job_validator", ROOT / "scripts/validate_factory_job.py"
+        )
+
+    def test_synthetic_website_job_is_ready_for_bounded_overnight_work(self) -> None:
+        errors, warnings = self.validator.validate_factory_job(WEBSITE_EXAMPLE)
+
+        self.assertEqual([], errors)
+        self.assertEqual([], warnings)
+
+    def test_overnight_job_requires_a_known_bad_gate_result(self) -> None:
+        request = yaml.safe_load(WEBSITE_EXAMPLE.read_text(encoding="utf-8"))
+        request["approvals"]["gateHarnessKnownBadDetected"] = False
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "request.yaml"
+            path.write_text(yaml.safe_dump(request, sort_keys=False), encoding="utf-8")
+
+            errors, _ = self.validator.validate_factory_job(path)
+
+        self.assertTrue(
+            any("gateHarnessKnownBadDetected" in error for error in errors), errors
+        )
+
+    def test_controller_admits_a_generic_website_job(self) -> None:
+        controller = load_module(
+            "generic_job_controller",
+            ROOT / "factory/runtime-profiles/hybrid-wsl-v1/controller/factory_controller.py",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            intake = root / "intake"
+            intake.mkdir()
+            (intake / "request.yaml").write_bytes(WEBSITE_EXAMPLE.read_bytes())
+
+            state = controller.RunStore(intake, root / "runs").admit("request.yaml")
+
+            task = controller.next_task(state)
+            controller.record_result(
+                state,
+                task["id"],
+                {
+                    "outcome": "succeeded",
+                    "modelUsage": {
+                        "modelRef": "github-fast-model",
+                        "provider": "github-copilot",
+                        "adapter": "github-copilot-cli",
+                        "catalogId": "private-catalog",
+                        "catalogObservedAt": "2030-01-05T08:00:00Z",
+                        "promotionRef": None,
+                        "inputTokens": 100,
+                        "outputTokens": 20,
+                        "billedAmount": 0.05,
+                    },
+                },
+            )
+
+        self.assertEqual("greenfield-website", state["request"]["jobType"])
+        self.assertEqual("github-fast-model", state["tasks"][0]["modelRequest"]["preferredModelRef"])
+        self.assertEqual("github-code-model", state["tasks"][1]["modelRequest"]["preferredModelRef"])
+        self.assertEqual("model-router", state["tasks"][0]["route"])
+        self.assertEqual(1, state["usage"]["byModel"]["github-fast-model"]["invocations"])
+
+    def test_worker_executes_a_named_gate_for_a_generic_job(self) -> None:
+        document = yaml.safe_load(WEBSITE_EXAMPLE.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            source = root / "source"
+            template = root / "template"
+            target = root / "target"
+            evidence = root / "evidence"
+            intake = root / "intake"
+            for path in (source, template, target, evidence, intake):
+                path.mkdir()
+            subprocess.run(["git", "init", str(target)], check=True, capture_output=True)
+            subprocess.run(
+                ["git", "-C", str(target), "config", "user.email", "synthetic@example.invalid"],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(target), "config", "user.name", "Synthetic Test"], check=True
+            )
+            (target / "README.md").write_text("synthetic\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(target), "add", "README.md"], check=True)
+            subprocess.run(
+                ["git", "-C", str(target), "commit", "-m", "synthetic baseline"],
+                check=True,
+                capture_output=True,
+            )
+            revision = subprocess.run(
+                ["git", "-C", str(target), "rev-parse", "HEAD"],
+                text=True,
+                capture_output=True,
+                check=True,
+            ).stdout.strip()
+            worktree = root / "worktrees" / "run"
+            worktree.parent.mkdir()
+            subprocess.run(
+                ["git", "-C", str(target), "worktree", "add", "--detach", str(worktree)],
+                check=True,
+                capture_output=True,
+            )
+
+            paths = {"source-materials": source, "site-template": template, "target-site": target}
+            for workspace in document["workspaces"]:
+                workspace["transport"] = "local"
+                workspace.pop("hostAlias", None)
+                workspace["rootPath"] = str(paths[workspace["id"]])
+                if workspace["id"] == "target-site":
+                    workspace["startingRevision"] = revision
+            document["execution"]["allowedCommandPrefixes"] = [sys.executable]
+            document["execution"]["allowedWritePaths"] = [str(worktree.parent), str(evidence)]
+            document["outputs"]["rootPath"] = str(evidence)
+            document["qualityGates"] = [
+                {
+                    "id": "build",
+                    "required": True,
+                    "execution": "local-command",
+                    "command": [sys.executable, "-c", "print('GENERIC_GATE_OK')"],
+                    "acceptanceCriteria": ["The synthetic gate succeeds."],
+                }
+            ]
+            request = intake / "factory-job.yaml"
+            request.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+            (intake / "model-catalog.yaml").write_bytes(CATALOG_EXAMPLE.read_bytes())
+            receipts = evidence / "receipts"
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "factory/runtime-profiles/hybrid-wsl-v1/worker/factory_worker.py"),
+                    str(request),
+                    "build",
+                    "--playbook-root",
+                    str(ROOT),
+                    "--worktree",
+                    str(worktree),
+                    "--receipt-directory",
+                    str(receipts),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            receipt = json.loads((receipts / "build.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("GENERIC_GATE_OK", result.stdout)
+        self.assertEqual("build", receipt["gateId"])
+
+
+class ModelRoutingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.router = load_module(
+            "factory_model_router",
+            ROOT / "factory/runtime-profiles/hybrid-wsl-v1/controller/model_router.py",
+        )
+        cls.catalog = cls.router.load_catalog(CATALOG_EXAMPLE)
+
+    def policy(self, mode: str = "cost-optimized") -> dict:
+        return {
+            "mode": mode,
+            "preferredModelRef": "github-code-model",
+            "allowedFallbackModelRefs": ["github-fast-model"],
+            "catalogMaxAgeHours": 72,
+            "promotionHandling": "verified-active-only",
+            "pricingFallback": "stop",
+            "maxCostWeightPerInvocation": 6,
+            "preferredModelCondition": {
+                "promotionRef": "synthetic-weekend-code-discount",
+                "onInactive": "reoptimize",
+            },
+        }
+
+    def test_verified_promotion_can_change_cost_optimized_selection(self) -> None:
+        during_promotion = self.router.select_model(
+            self.catalog,
+            self.policy(),
+            "implementer",
+            {"code-generation"},
+            datetime(2030, 1, 5, 12, tzinfo=timezone.utc),
+        )
+        after_promotion = self.router.select_model(
+            self.catalog,
+            self.policy(),
+            "implementer",
+            {"code-generation"},
+            datetime(2030, 1, 7, 6, tzinfo=timezone.utc),
+        )
+
+        self.assertEqual("github-code-model", during_promotion["modelRef"])
+        self.assertEqual("synthetic-weekend-code-discount", during_promotion["promotionRef"])
+        self.assertEqual(1.0, during_promotion["effectiveCostWeight"])
+        self.assertEqual("github-fast-model", after_promotion["modelRef"])
+
+    def test_pinned_mode_honors_the_owner_preference(self) -> None:
+        policy = self.policy("pinned")
+        policy.pop("preferredModelCondition")
+        selected = self.router.select_model(
+            self.catalog,
+            policy,
+            "implementer",
+            {"code-generation"},
+            datetime(2030, 1, 7, 6, tzinfo=timezone.utc),
+        )
+
+        self.assertEqual("github-code-model", selected["modelRef"])
+
+    def test_expired_required_promotion_can_stop_selection(self) -> None:
+        policy = self.policy("preferred-first")
+        policy["preferredModelCondition"]["onInactive"] = "stop"
+
+        with self.assertRaisesRegex(self.router.ModelRoutingError, "promotion is not active"):
+            self.router.select_model(
+                self.catalog,
+                policy,
+                "implementer",
+                {"code-generation"},
+                datetime(2030, 1, 7, 6, tzinfo=timezone.utc),
+            )
+
+    def test_stale_catalog_stops_unattended_routing(self) -> None:
+        with self.assertRaisesRegex(self.router.ModelRoutingError, "stale"):
+            self.router.select_model(
+                self.catalog,
+                self.policy(),
+                "implementer",
+                {"code-generation"},
+                datetime(2030, 1, 9, 12, tzinfo=timezone.utc),
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

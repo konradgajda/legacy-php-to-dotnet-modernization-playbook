@@ -3,9 +3,11 @@
 ## Context And Scope
 
 - Slice ID: TODO_REQUIRED
+- Request context ID/revision: TODO_REQUIRED
 - Endpoint(s): TODO_REQUIRED
 - Source implementation path(s): TODO_REQUIRED
-- Target profile/version: `aspnet-core-ef-v1` / `1.1.0`
+- Target profile/version: `aspnet-core-ef-v1` / `1.2.0`
+- Platform decision/profile/version: TODO_REQUIRED (`not-selected`, `external-handoff`, or selected profile)
 - Related ADRs: TODO_REQUIRED or `None`
 
 ## Contract

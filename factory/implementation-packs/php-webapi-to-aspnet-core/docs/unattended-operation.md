@@ -2,7 +2,11 @@
 
 ## Owner Input
 
-The migration owner supplies only information the factory cannot safely infer:
+The migration owner first creates and reviews the neutral migration request context. It records the
+objective, domains, workspace boundaries, data and cloud policy, profiles, bounded tasks, autonomy,
+time/cost/retry budgets, deterministic gates, protected actions, stop conditions, and morning-report
+contract. The pack-specific `migration-input.json` then supplies only technical information this
+implementation pack cannot safely infer:
 
 - Absolute legacy and target repository paths.
 - Local API URLs and start commands.
@@ -11,17 +15,20 @@ The migration owner supplies only information the factory cannot safely infer:
 - Sanitized IDs, payloads, files, and expected business examples.
 - Approval for deliberate contract changes or destructive operations.
 
-Copy `templates/migration-input.example.json`, fill it, and run:
+Copy the neutral request example and `templates/migration-input.example.json` into the authorized
+workspace, complete both, link the technical input to the request ID/revision/maximum phase, and run
+from the playbook root:
 
 ```bash
-python3 -m pip install --requirement requirements-migration-factory.txt
-python3 scripts/migration_factory.py validate migration-input.json
-python3 scripts/migration_factory.py bootstrap migration-input.json
-python3 scripts/migration_factory.py new-slice migration-input.json \
+PACK=factory/implementation-packs/php-webapi-to-aspnet-core
+python3 scripts/validate_request_context.py /absolute/path/to/migration-request.yaml --check-paths
+python3 "$PACK/scripts/migration_factory.py" validate /absolute/path/to/migration-input.json
+python3 "$PACK/scripts/migration_factory.py" bootstrap /absolute/path/to/migration-input.json
+python3 "$PACK/scripts/migration_factory.py" new-slice /absolute/path/to/migration-input.json \
 	--id locations-read --method GET --route /locations --capability "Read locations"
 # Complete legacy analysis, baseline, architecture options, plans, and review first.
-python3 scripts/validate_slice.py migration/slices/locations-read --phase design
-python3 scripts/migration_factory.py scaffold-target migration-input.json --slice locations-read
+python3 "$PACK/scripts/validate_slice.py" migration/slices/locations-read --phase design
+python3 "$PACK/scripts/migration_factory.py" scaffold-target /absolute/path/to/migration-input.json --slice locations-read
 ```
 
 The agent derives routes, scenarios, DTOs, application ports, EF access, mappings, and tests
@@ -34,6 +41,19 @@ evidence manifest, and lesson record.
 The agent may scaffold target code only after the design gate passes. Intentional omissions are
 approved deferred capabilities, not hidden gaps: each has an owner, target stage, review date,
 safeguards, monitoring, and acceptance criteria.
+
+## Hybrid Model Policy
+
+The request context assigns roles, not unrestricted authority, to the local worker and cloud
+supervisor. Local execution is preferred for approved, repetitive discovery, characterization,
+implementation, refactoring, and evidence work. Cloud consultation is limited by classification,
+redaction policy, approved roles, escalation triggers, attempt count, and cost. Deterministic tools
+establish build, test, diff, scan, and benchmark facts. Business ambiguity or new authority returns
+to the owner.
+
+For `bounded-overnight`, every write occurs in an isolated worktree. The run stops at its declared
+maximum phase and cannot merge, deploy, cut over traffic, mutate production data, enter a secret,
+approve a contract change, or perform a destructive operation.
 
 ## Local Docker Policy
 

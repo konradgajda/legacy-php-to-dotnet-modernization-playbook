@@ -1,0 +1,131 @@
+name: migration-factory-control
+
+x-n8n-common: &n8n-common
+  image: docker.n8n.io/n8nio/n8n:2.32.6
+  restart: unless-stopped
+  environment: &n8n-environment
+    DB_TYPE: postgresdb
+    DB_POSTGRESDB_HOST: postgres
+    DB_POSTGRESDB_PORT: 5432
+    DB_POSTGRESDB_DATABASE: migration_factory
+    DB_POSTGRESDB_USER: migration_factory
+    DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    EXECUTIONS_MODE: queue
+    QUEUE_BULL_REDIS_HOST: redis
+    QUEUE_BULL_REDIS_PORT: 6379
+    N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+    N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+    N8N_RUNNERS_ENABLED: "true"
+    N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+    N8N_DIAGNOSTICS_ENABLED: "false"
+    N8N_PERSONALIZATION_ENABLED: "false"
+    N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+    N8N_DEFAULT_BINARY_DATA_MODE: database
+    OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS: "true"
+    GENERIC_TIMEZONE: UTC
+    TZ: UTC
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks: [factory-control]
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: migration_factory
+      POSTGRES_USER: migration_factory
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-vector.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U migration_factory -d migration_factory]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [factory-control]
+
+  redis:
+    image: redis:8.10.0-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [factory-control]
+
+  n8n-main:
+    <<: *n8n-common
+    command: start
+    ports:
+      - 127.0.0.1:${N8N_PORT:-5678}:5678
+    volumes:
+      - n8n-data:/home/node/.n8n
+
+  n8n-worker:
+    <<: *n8n-common
+    command: worker --concurrency=${N8N_WORKER_CONCURRENCY:-2}
+    volumes:
+      - n8n-data:/home/node/.n8n
+
+  factory-controller:
+    build:
+      context: ../../..
+      dockerfile: factory/runtime-profiles/hybrid-wsl-v1/controller/Dockerfile
+    restart: unless-stopped
+    user: ${FACTORY_UID:-1000}:${FACTORY_GID:-1000}
+    environment:
+      FACTORY_INPUT_ROOT: /factory-input
+      FACTORY_RUNS_ROOT: /factory-runs
+      FACTORY_CONTROL_TOKEN: ${FACTORY_CONTROL_TOKEN:?set FACTORY_CONTROL_TOKEN in .env}
+    ports:
+      - 127.0.0.1:${FACTORY_CONTROLLER_PORT:-8088}:8080
+    volumes:
+      - ${FACTORY_INPUT_DIR:?set FACTORY_INPUT_DIR in .env}:/factory-input:ro
+      - ${FACTORY_RUNS_DIR:?set FACTORY_RUNS_DIR in .env}:/factory-runs
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [factory-control]
+
+  ollama:
+    image: ollama/ollama:0.32.14
+    profiles: [local-model]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 5m
+      OLLAMA_MAX_LOADED_MODELS: 1
+      OLLAMA_NUM_PARALLEL: 1
+    ports:
+      - 127.0.0.1:${OLLAMA_PORT:-11434}:11434
+    volumes:
+      - ollama-data:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks: [factory-control]
+
+networks:
+  factory-control:
+    internal: false
+
+volumes:
+  n8n-data:
+  postgres-data:
+  redis-data:
+  ollama-data:

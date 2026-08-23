@@ -1,0 +1,447 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.example/schemas/migration-request-context-v1.json",
+  "title": "Migration Factory request context",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "request",
+    "objective",
+    "domains",
+    "workspaces",
+    "profiles",
+    "contextSources",
+    "dataGovernance",
+    "execution",
+    "modelRouting",
+    "tasks",
+    "qualityGates",
+    "approvals",
+    "stopConditions",
+    "outputs",
+    "openDecisions"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "request": {
+      "type": "object",
+      "required": ["id", "title", "ownerRole", "requestedMode", "createdAt", "implementationPack"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/nonEmptyString" },
+        "ownerRole": { "$ref": "#/$defs/nonEmptyString" },
+        "requestedMode": { "enum": ["manual", "assisted", "bounded-overnight"] },
+        "createdAt": { "type": "string", "format": "date" },
+        "implementationPack": {
+          "type": "object",
+          "required": ["id", "version", "inputFile"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "version": { "$ref": "#/$defs/version" },
+            "inputFile": { "$ref": "#/$defs/nonEmptyString" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "objective": {
+      "type": "object",
+      "required": ["migrationShape", "desiredOutcome", "compatibilityStrategy", "inScope", "outOfScope", "successCriteria", "valueTargets"],
+      "properties": {
+        "migrationShape": { "enum": ["http-api", "ui", "event-driven", "batch", "data", "mixed"] },
+        "desiredOutcome": { "$ref": "#/$defs/nonEmptyString" },
+        "compatibilityStrategy": { "enum": ["compatibility-first", "dual-contract-v1-v2", "approved-contract-change"] },
+        "inScope": { "$ref": "#/$defs/nonEmptyStringArray" },
+        "outOfScope": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" }, "uniqueItems": true },
+        "successCriteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/measurableCriterion" }
+        },
+        "valueTargets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["dimension", "baseline", "target", "evidence"],
+            "properties": {
+              "dimension": { "enum": ["compatibility", "modularity", "performance", "scalability", "maintainability", "operational-complexity", "cost-of-change", "evolvability"] },
+              "baseline": { "$ref": "#/$defs/nonEmptyString" },
+              "target": { "$ref": "#/$defs/nonEmptyString" },
+              "evidence": { "$ref": "#/$defs/nonEmptyString" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "domains": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "description", "priority", "capabilities", "ownerRole"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "$ref": "#/$defs/nonEmptyString" },
+          "description": { "$ref": "#/$defs/nonEmptyString" },
+          "priority": { "enum": ["low", "medium", "high", "critical"] },
+          "capabilities": { "$ref": "#/$defs/nonEmptyStringArray" },
+          "ownerRole": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "workspaces": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["id", "role", "transport", "rootPath", "access", "allowedPaths", "startingRevision"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "role": { "enum": ["legacy", "target", "evidence", "harness", "documentation"] },
+          "transport": { "enum": ["local", "ssh", "wsl"] },
+          "hostAlias": { "type": "string" },
+          "rootPath": { "$ref": "#/$defs/nonEmptyString" },
+          "access": { "enum": ["read-only", "isolated-write"] },
+          "allowedPaths": { "$ref": "#/$defs/nonEmptyStringArray" },
+          "startingRevision": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "required": ["kernel", "source", "target", "platformDecision", "deviations"],
+      "properties": {
+        "kernel": { "$ref": "#/$defs/profileReference" },
+        "source": { "$ref": "#/$defs/profileReference" },
+        "target": { "$ref": "#/$defs/profileReference" },
+        "platformDecision": { "enum": ["not-selected", "external-handoff", "selected"] },
+        "platform": { "$ref": "#/$defs/profileReference" },
+        "deviations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "profile", "reason", "ownerRole", "approvalReference"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "profile": { "$ref": "#/$defs/nonEmptyString" },
+              "reason": { "$ref": "#/$defs/nonEmptyString" },
+              "ownerRole": { "$ref": "#/$defs/nonEmptyString" },
+              "approvalReference": { "$ref": "#/$defs/nonEmptyString" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "contextSources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "location", "revision", "authority", "classification", "cloudPolicy"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "type": { "enum": ["source-code", "runtime-evidence", "contract", "test", "adr", "documentation", "backlog", "fixture", "profile"] },
+          "location": { "$ref": "#/$defs/nonEmptyString" },
+          "revision": { "$ref": "#/$defs/nonEmptyString" },
+          "authority": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "classification": { "$ref": "#/$defs/classification" },
+          "cloudPolicy": { "enum": ["forbidden", "metadata-only", "redacted", "approved"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "dataGovernance": {
+      "type": "object",
+      "required": ["highestClassification", "localProcessingApproved", "cloudProcessing", "productionDataAccess", "secretSource", "retentionDays", "approvalReference"],
+      "properties": {
+        "highestClassification": { "$ref": "#/$defs/classification" },
+        "localProcessingApproved": { "type": "boolean" },
+        "cloudProcessing": {
+          "type": "object",
+          "required": ["policy", "permittedContent", "redactionRequired"],
+          "properties": {
+            "policy": { "enum": ["forbidden", "metadata-only", "redacted", "approved"] },
+            "permittedContent": {
+              "type": "array",
+              "items": { "enum": ["public", "synthetic", "metadata", "redacted-source", "approved-source"] },
+              "uniqueItems": true
+            },
+            "redactionRequired": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "productionDataAccess": { "enum": ["forbidden", "read-only-approved"] },
+        "secretSource": { "enum": ["environment", "approved-secret-store", "none"] },
+        "retentionDays": { "type": "integer", "minimum": 0, "maximum": 3650 },
+        "approvalReference": { "$ref": "#/$defs/nonEmptyString" }
+      },
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "required": ["maximumPhase", "autonomyLevel", "isolation", "maxTasks", "maxDurationMinutes", "maxRetriesPerTask", "cloudBudget", "allowedCommandPrefixes", "allowedWritePaths", "dirtyWorktreePolicy", "continueIndependentTasksAfterFailure", "prohibitedActions"],
+      "properties": {
+        "maximumPhase": { "$ref": "#/$defs/phase" },
+        "autonomyLevel": { "enum": ["read-only", "isolated-write", "external-draft"] },
+        "isolation": { "enum": ["none", "worktree", "branch", "container"] },
+        "maxTasks": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "maxDurationMinutes": { "type": "integer", "minimum": 15, "maximum": 1440 },
+        "maxRetriesPerTask": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "cloudBudget": {
+          "type": "object",
+          "required": ["currency", "maxAmount"],
+          "properties": {
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+            "maxAmount": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "allowedCommandPrefixes": { "$ref": "#/$defs/nonEmptyStringArray" },
+        "allowedWritePaths": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" }, "uniqueItems": true },
+        "dirtyWorktreePolicy": { "enum": ["stop", "preserve-and-isolate"] },
+        "continueIndependentTasksAfterFailure": { "type": "boolean" },
+        "prohibitedActions": {
+          "type": "array",
+          "items": { "enum": ["merge", "history-rewrite", "deployment", "traffic-cutover", "production-data-write", "destructive-data-change", "contract-change", "secret-entry", "external-message", "permission-escalation"] },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "modelRouting": {
+      "type": "object",
+      "required": ["localWorker", "cloudSupervisor", "deterministicToolsFirst"],
+      "properties": {
+        "localWorker": { "$ref": "#/$defs/modelRoute" },
+        "cloudSupervisor": {
+          "allOf": [
+            { "$ref": "#/$defs/modelRoute" },
+            {
+              "type": "object",
+              "required": ["enabled", "contextPolicy", "escalationTriggers"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "contextPolicy": { "enum": ["forbidden", "metadata-only", "redacted", "approved"] },
+                "escalationTriggers": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" }, "uniqueItems": true }
+              }
+            }
+          ]
+        },
+        "deterministicToolsFirst": { "type": "boolean" },
+        "selectionPolicy": { "$ref": "#/$defs/modelSelectionPolicy" }
+      },
+      "additionalProperties": false
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["id", "domainId", "capability", "kind", "risk", "maximumPhase", "dependsOn", "fileScope", "doneWhen"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "domainId": { "$ref": "#/$defs/id" },
+          "capability": { "$ref": "#/$defs/nonEmptyString" },
+          "kind": { "enum": ["discover", "characterize", "design", "implement", "verify", "document"] },
+          "risk": { "enum": ["low", "medium", "high"] },
+          "maximumPhase": { "$ref": "#/$defs/phase" },
+          "dependsOn": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+          "fileScope": { "$ref": "#/$defs/nonEmptyStringArray" },
+          "doneWhen": { "$ref": "#/$defs/nonEmptyStringArray" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "qualityGates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "required", "execution", "acceptanceCriteria"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "required": { "type": "boolean" },
+          "execution": { "enum": ["local-command", "external-handoff", "not-applicable"] },
+          "command": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" } },
+          "ownerRole": { "type": "string" },
+          "requestReference": { "type": "string" },
+          "reason": { "type": "string" },
+          "acceptanceCriteria": { "$ref": "#/$defs/nonEmptyStringArray" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "approvals": {
+      "type": "object",
+      "required": ["inputReviewed", "dataProcessingApproved", "cloudUseApproved", "isolatedWritesApproved", "testStrategyReviewed", "knownBadDetected", "designGateApproved", "externalDraftApproved", "testStrategyReviewReference", "knownBadEvidenceReference", "designGateEvidenceReference", "protectedActions"],
+      "properties": {
+        "inputReviewed": { "type": "boolean" },
+        "dataProcessingApproved": { "type": "boolean" },
+        "cloudUseApproved": { "type": "boolean" },
+        "isolatedWritesApproved": { "type": "boolean" },
+        "testStrategyReviewed": { "type": "boolean" },
+        "knownBadDetected": { "type": "boolean" },
+        "designGateApproved": { "type": "boolean" },
+        "externalDraftApproved": { "type": "boolean" },
+        "testStrategyReviewReference": { "type": "string" },
+        "knownBadEvidenceReference": { "type": "string" },
+        "designGateEvidenceReference": { "type": "string" },
+        "protectedActions": {
+          "type": "object",
+          "required": ["merge", "deployment", "trafficCutover", "productionDataMutation", "contractChange", "destructiveChange"],
+          "properties": {
+            "merge": { "const": "human" },
+            "deployment": { "const": "human" },
+            "trafficCutover": { "const": "human" },
+            "productionDataMutation": { "const": "human" },
+            "contractChange": { "const": "human" },
+            "destructiveChange": { "const": "human" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "stopConditions": {
+      "type": "array",
+      "items": { "enum": ["legacy-baseline-unavailable", "nondeterministic-tests", "secret-required", "permission-required", "contract-change", "destructive-data-change", "profile-conflict", "business-decision", "budget-exhausted", "retry-limit", "workspace-scope-violation", "unapproved-cloud-context"] },
+      "uniqueItems": true
+    },
+    "outputs": {
+      "type": "object",
+      "required": ["rootPath", "changesMode", "morningReport", "evidenceManifest", "auditLog", "requiredContents"],
+      "properties": {
+        "rootPath": { "$ref": "#/$defs/nonEmptyString" },
+        "changesMode": { "enum": ["none", "worktree", "draft-patch", "draft-pr"] },
+        "morningReport": { "$ref": "#/$defs/nonEmptyString" },
+        "evidenceManifest": { "$ref": "#/$defs/nonEmptyString" },
+        "auditLog": { "$ref": "#/$defs/nonEmptyString" },
+        "requiredContents": { "$ref": "#/$defs/nonEmptyStringArray" }
+      },
+      "additionalProperties": false
+    },
+    "openDecisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "question", "ownerRole", "status", "resolution", "fallback", "reviewBy"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "question": { "$ref": "#/$defs/nonEmptyString" },
+          "ownerRole": { "$ref": "#/$defs/nonEmptyString" },
+          "status": { "enum": ["resolved", "non-blocking", "blocking"] },
+          "resolution": { "type": "string" },
+          "fallback": { "type": "string" },
+          "reviewBy": { "type": "string", "format": "date" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$" },
+    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "nonEmptyStringArray": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/nonEmptyString" }, "uniqueItems": true },
+    "classification": { "enum": ["public", "internal", "confidential", "restricted"] },
+    "phase": { "enum": ["discovery", "test-design", "design", "implementation", "review-ready"] },
+    "profileReference": {
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "version": { "$ref": "#/$defs/version" }
+      },
+      "additionalProperties": false
+    },
+    "modelRoute": {
+      "type": "object",
+      "required": ["modelRef", "allowedRoles", "maxAttemptsPerTask"],
+      "properties": {
+        "modelRef": { "$ref": "#/$defs/nonEmptyString" },
+        "allowedRoles": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["coordinator", "legacy-analyst", "characterizer", "implementer", "verifier", "architecture-reviewer", "security-reviewer", "evidence-recorder"] },
+          "uniqueItems": true
+        },
+        "maxAttemptsPerTask": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "enabled": { "type": "boolean" },
+        "contextPolicy": { "enum": ["forbidden", "metadata-only", "redacted", "approved"] },
+        "escalationTriggers": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" }, "uniqueItems": true }
+      },
+      "additionalProperties": false
+    },
+    "modelSelectionPolicy": {
+      "type": "object",
+      "required": ["mode", "catalogPath", "catalogMaxAgeHours", "promotionHandling", "pricingFallback"],
+      "properties": {
+        "mode": { "enum": ["pinned", "preferred-first", "cost-optimized", "quality-first"] },
+        "preferredModelRef": { "$ref": "#/$defs/id" },
+        "allowedFallbackModelRefs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" },
+          "uniqueItems": true
+        },
+        "catalogPath": { "$ref": "#/$defs/nonEmptyString" },
+        "catalogMaxAgeHours": { "type": "integer", "minimum": 1, "maximum": 168 },
+        "promotionHandling": { "enum": ["ignore", "verified-active-only"] },
+        "pricingFallback": { "enum": ["stop", "use-base-cost", "use-preferred-model"] },
+        "maxCostWeightPerInvocation": { "type": "number", "exclusiveMinimum": 0 },
+        "preferredModelCondition": { "$ref": "#/$defs/preferredModelCondition" },
+        "taskOverrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["taskId", "mode", "preferredModelRef"],
+            "properties": {
+              "taskId": { "$ref": "#/$defs/id" },
+              "mode": { "enum": ["pinned", "preferred-first", "cost-optimized", "quality-first"] },
+              "preferredModelRef": { "$ref": "#/$defs/id" },
+              "maxCostWeightPerInvocation": { "type": "number", "exclusiveMinimum": 0 },
+              "preferredModelCondition": { "$ref": "#/$defs/preferredModelCondition" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mode": { "enum": ["pinned", "preferred-first"] } } },
+          "then": { "required": ["preferredModelRef"] }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "preferredModelCondition": {
+      "type": "object",
+      "required": ["promotionRef", "onInactive"],
+      "properties": {
+        "promotionRef": { "$ref": "#/$defs/id" },
+        "onInactive": { "enum": ["stop", "fallback", "reoptimize"] }
+      },
+      "additionalProperties": false
+    },
+    "measurableCriterion": {
+      "type": "object",
+      "required": ["id", "measure", "target", "evidence"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "measure": { "$ref": "#/$defs/nonEmptyString" },
+        "target": { "$ref": "#/$defs/nonEmptyString" },
+        "evidence": { "$ref": "#/$defs/nonEmptyString" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

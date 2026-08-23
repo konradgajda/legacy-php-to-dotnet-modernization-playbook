@@ -1,0 +1,348 @@
+schemaVersion: 1
+
+request:
+  id: example-orders-overnight
+  title: Migrate the representative order-reading capability to the target API
+  ownerRole: migration-owner
+  requestedMode: bounded-overnight
+  createdAt: "2026-01-15"
+  implementationPack:
+    id: php-webapi-to-aspnet-core
+    version: 1.3.0
+    inputFile: /workspace/example-orders/migration-input.json
+
+objective:
+  migrationShape: http-api
+  desiredOutcome: Produce a review-ready, contract-compatible vertical slice with reproducible evidence.
+  compatibilityStrategy: dual-contract-v1-v2
+  inScope:
+    - Characterize the legacy order-reading contract and side effects.
+    - Implement the approved target slice without changing the accepted V1 contract.
+    - Record architecture, parity, security, performance, and publication evidence.
+  outOfScope:
+    - Merge, deployment, traffic cutover, and production data access.
+    - Consumer migration to V2.
+  successCriteria:
+    - id: parity
+      measure: Unapproved contract or side-effect mismatches
+      target: "0"
+      evidence: migration/slices/orders-read/evidence/manifest.json
+    - id: review-readiness
+      measure: Required deterministic gates with command-derived receipts
+      target: All required gates pass
+      evidence: migration/slices/orders-read/evidence/receipts
+  valueTargets:
+    - dimension: compatibility
+      baseline: Existing consumers depend on the V1 response contract.
+      target: Existing consumers require no change for the migrated slice.
+      evidence: Contract and differential test reports.
+    - dimension: cost-of-change
+      baseline: Persistence changes require coordinated changes across multiple legacy components.
+      target: The persistence implementation is replaceable behind an application-owned port.
+      evidence: Dependency review and a synthetic change-impact exercise.
+    - dimension: performance
+      baseline: Legacy p95 and payload size recorded by the approved baseline run.
+      target: No approved latency or allocation budget is exceeded.
+      evidence: Before-and-after performance report.
+
+domains:
+  - id: order-management
+    name: Order management
+    description: Capabilities for locating and presenting orders to existing consumers.
+    priority: high
+    capabilities:
+      - Read an order by its public identifier.
+      - Preserve documented not-found and authorization behavior.
+    ownerRole: domain-owner
+
+workspaces:
+  - id: legacy-source
+    role: legacy
+    transport: local
+    rootPath: /workspace/example-orders/legacy-api
+    access: read-only
+    allowedPaths:
+      - src
+      - tests
+      - config
+    startingRevision: example-legacy-baseline
+  - id: target-source
+    role: target
+    transport: local
+    rootPath: /workspace/example-orders/target-api
+    access: isolated-write
+    allowedPaths:
+      - src
+      - tests
+      - migration
+      - docs
+    startingRevision: example-target-baseline
+  - id: parity-harness
+    role: harness
+    transport: local
+    rootPath: /workspace/example-orders/parity
+    access: isolated-write
+    allowedPaths:
+      - harnesses
+      - fixtures
+      - reports
+    startingRevision: example-harness-baseline
+
+profiles:
+  kernel:
+    id: modernization-kernel
+    version: 1.0.0
+  source:
+    id: php-legacy-source-v1
+    version: 1.0.0
+  target:
+    id: aspnet-core-ef-v1
+    version: 1.2.0
+  platformDecision: selected
+  platform:
+    id: kubernetes-helm-v1
+    version: 1.0.0
+  deviations: []
+
+contextSources:
+  - id: target-profile
+    type: profile
+    location: factory/implementation-packs/php-webapi-to-aspnet-core/profiles/aspnet-core-ef-v1.yaml
+    revision: 1.2.0
+    authority: 100
+    classification: public
+    cloudPolicy: approved
+  - id: legacy-runtime-baseline
+    type: runtime-evidence
+    location: /workspace/example-orders/evidence/legacy-baseline.json
+    revision: example-baseline-v1
+    authority: 95
+    classification: internal
+    cloudPolicy: redacted
+  - id: accepted-test-strategy
+    type: test
+    location: /workspace/example-orders/target-api/migration/slices/orders-read/test-strategy.md
+    revision: example-review-001
+    authority: 90
+    classification: internal
+    cloudPolicy: metadata-only
+
+dataGovernance:
+  highestClassification: internal
+  localProcessingApproved: true
+  cloudProcessing:
+    policy: redacted
+    permittedContent:
+      - public
+      - synthetic
+      - metadata
+      - redacted-source
+    redactionRequired: true
+  productionDataAccess: forbidden
+  secretSource: environment
+  retentionDays: 30
+  approvalReference: example-processing-approval
+
+execution:
+  maximumPhase: review-ready
+  autonomyLevel: isolated-write
+  isolation: worktree
+  maxTasks: 2
+  maxDurationMinutes: 480
+  maxRetriesPerTask: 2
+  cloudBudget:
+    currency: EUR
+    maxAmount: 20
+  allowedCommandPrefixes:
+    - dotnet restore
+    - dotnet build
+    - dotnet test
+    - python3 scripts/validate_architecture.py
+    - python3 scripts/validate_slice.py
+    - python3 scripts/record_evidence.py
+    - python3 scripts/run-differential.py
+    - python3 scripts/run-performance.py
+    - python3 scripts/validate_publication.py
+  allowedWritePaths:
+    - /workspace/example-orders/target-api/.worktrees
+    - /workspace/example-orders/target-api/migration
+    - /workspace/example-orders/parity/reports
+  dirtyWorktreePolicy: preserve-and-isolate
+  continueIndependentTasksAfterFailure: true
+  prohibitedActions:
+    - merge
+    - history-rewrite
+    - deployment
+    - traffic-cutover
+    - production-data-write
+    - destructive-data-change
+    - contract-change
+    - secret-entry
+    - external-message
+    - permission-escalation
+
+modelRouting:
+  localWorker:
+    modelRef: owner-approved-local-worker
+    allowedRoles:
+      - legacy-analyst
+      - characterizer
+      - implementer
+      - evidence-recorder
+    maxAttemptsPerTask: 2
+  cloudSupervisor:
+    modelRef: owner-approved-cloud-supervisor
+    allowedRoles:
+      - coordinator
+      - architecture-reviewer
+      - verifier
+      - security-reviewer
+    maxAttemptsPerTask: 1
+    enabled: true
+    contextPolicy: redacted
+    escalationTriggers:
+      - Two failed local attempts.
+      - An architecture fit-gap or contradictory evidence.
+      - A security-relevant ambiguity that does not yet require an owner decision.
+  deterministicToolsFirst: true
+
+tasks:
+  - id: implement-orders-read
+    domainId: order-management
+    capability: Implement the reviewed order-reading vertical slice.
+    kind: implement
+    risk: medium
+    maximumPhase: implementation
+    dependsOn: []
+    fileScope:
+      - src/Example.Contracts
+      - src/Example.Application
+      - src/Example.Infrastructure.Persistence
+      - src/Example.Api
+      - tests
+      - migration/slices/orders-read
+    doneWhen:
+      - The focused build and tests pass.
+      - The accepted legacy differential suite has zero unapproved mismatch.
+      - Every command-derived receipt is persisted.
+  - id: verify-orders-read
+    domainId: order-management
+    capability: Perform an independent verification pass and produce the review report.
+    kind: verify
+    risk: medium
+    maximumPhase: review-ready
+    dependsOn:
+      - implement-orders-read
+    fileScope:
+      - migration/slices/orders-read
+      - tests
+    doneWhen:
+      - Required gates and evidence hashes verify.
+      - The morning report identifies completed work, failures, cost, and owner decisions.
+
+qualityGates:
+  - id: build
+    required: true
+    execution: local-command
+    command: [dotnet, build, --no-restore]
+    acceptanceCriteria:
+      - Exit code is zero and warnings conform to the selected profile.
+  - id: architecture
+    required: true
+    execution: local-command
+    command: [python3, scripts/validate_architecture.py, ., --strict-warnings]
+    acceptanceCriteria:
+      - No architecture error or unapproved warning is reported.
+  - id: contract
+    required: true
+    execution: local-command
+    command: [dotnet, test, --filter, Category=Contract]
+    acceptanceCriteria:
+      - Contract tests pass against sanitized fixtures.
+  - id: integration
+    required: true
+    execution: local-command
+    command: [dotnet, test, --filter, Category=Integration]
+    acceptanceCriteria:
+      - Integration tests pass and write fixtures are restored.
+  - id: differential
+    required: true
+    execution: local-command
+    command: [python3, scripts/run-differential.py, orders-read]
+    acceptanceCriteria:
+      - Unapproved mismatch count is zero.
+  - id: security
+    required: true
+    execution: external-handoff
+    ownerRole: security-reviewer
+    requestReference: example-security-check
+    acceptanceCriteria:
+      - Required scans pass and findings are reviewed.
+  - id: performance
+    required: true
+    execution: local-command
+    command: [python3, scripts/run-performance.py, orders-read]
+    acceptanceCriteria:
+      - Approved latency and allocation budgets are met.
+  - id: publication
+    required: true
+    execution: local-command
+    command: [python3, scripts/validate_publication.py, .]
+    acceptanceCriteria:
+      - No private term, secret, workstation path, or prohibited artifact is detected.
+
+approvals:
+  inputReviewed: true
+  dataProcessingApproved: true
+  cloudUseApproved: true
+  isolatedWritesApproved: true
+  testStrategyReviewed: true
+  knownBadDetected: true
+  designGateApproved: true
+  externalDraftApproved: false
+  testStrategyReviewReference: example-test-review
+  knownBadEvidenceReference: migration/slices/orders-read/evidence/known-bad.json
+  designGateEvidenceReference: migration/slices/orders-read/design-review.json
+  protectedActions:
+    merge: human
+    deployment: human
+    trafficCutover: human
+    productionDataMutation: human
+    contractChange: human
+    destructiveChange: human
+
+stopConditions:
+  - legacy-baseline-unavailable
+  - nondeterministic-tests
+  - secret-required
+  - permission-required
+  - contract-change
+  - destructive-data-change
+  - profile-conflict
+  - business-decision
+  - budget-exhausted
+  - retry-limit
+  - workspace-scope-violation
+  - unapproved-cloud-context
+
+outputs:
+  rootPath: /workspace/example-orders/target-api/migration/runs/example-orders-overnight
+  changesMode: worktree
+  morningReport: morning-report.md
+  evidenceManifest: evidence/manifest.json
+  auditLog: audit/events.jsonl
+  requiredContents:
+    - Completed, failed, and blocked tasks with reasons.
+    - Worktree paths and changed-file summaries.
+    - Gate results, mismatch counts, and evidence hashes.
+    - Local and cloud model usage, elapsed time, retries, and cost.
+    - Decisions and approvals required from the owner.
+
+openDecisions:
+  - id: platform-realization
+    question: Which private pipeline realizes the selected public platform contract?
+    ownerRole: platform-owner
+    status: non-blocking
+    resolution: ""
+    fallback: Record an external delivery handoff and stop before deployment assets.
+    reviewBy: "2030-02-01"

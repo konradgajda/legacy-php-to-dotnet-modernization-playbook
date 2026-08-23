@@ -23,9 +23,11 @@ validation, database access, expected failure outcomes, compatibility, observabi
 one write or transaction when the workload contains writes. After that pilot, sequence slices by
 risk, business value, dependency, and learning value.
 
-Validate `migration-input.json`, start only its declared local Docker dependencies, and create
-the slice workspace. Owner-supplied input identifies safe fixtures; it does not replace runtime
-and source discovery. Run `validate_slice.py <slice-directory> --phase scaffold` before discovery.
+Validate the owner request context first, then its linked `migration-input.json`. Confirm that the
+request authorizes the selected task, paths, commands, models, budget, autonomy, and maximum phase.
+Start only declared local Docker dependencies and create the slice workspace. Owner-supplied input
+identifies safe fixtures; it does not replace runtime and source discovery. Run
+`validate_slice.py <slice-directory> --phase scaffold` before discovery.
 
 `bootstrap` creates only the analysis workspace. It must not generate target projects.
 
@@ -67,6 +69,12 @@ transaction boundaries, security, logging, metrics, traces, health, rollout, and
 Evaluate the reference target profile as `fit`, `adapt`, or `reject`. Select only components that
 the evidence justifies. Record rejected alternatives. An adapted or rejected profile is a normal
 fit-gap outcome, not permission to improvise undocumented projects or dependencies.
+
+Record the platform decision independently: no platform selected yet, an externally owned delivery
+handoff, or a versioned platform profile evaluated as `fit`, `adapt`, or `reject`. A target-profile
+fit does not imply that identity, networking, storage, configuration, secrets, policy, deployment,
+rollback, or recovery fit the platform. Do not author deployment assets until the platform choice
+and ownership are reviewed.
 
 Record every intentional omission in `design-review.json`. A deferred capability such as extra
 identity support must have a reason, owner, target stage, review date, temporary safeguards,
@@ -176,6 +184,9 @@ Update `quality-results.json`, `factory-metrics.json`, and `evidence/manifest.js
 gate fails on unresolved required fields, missing evidence files, unapproved mismatches,
 unrestored write fixtures, failed build/tests/architecture, coverage or Sonar failures,
 high/critical vulnerabilities, detected secrets, and latency/allocation budget regressions.
+`factory-metrics.json` also records request-context identity, task outcomes, local-worker and
+cloud-supervisor invocations, reported cloud token usage and cost, retries, stop reason, and human
+review time. Use zero for an unused route; do not estimate usage that the runtime cannot measure.
 
 Add a reproducing test before fixing each mismatch. Do not normalize a legacy quirk silently.
 After any refactoring, rerun the accepted LINQPad suites for all current and previously migrated
@@ -189,6 +200,10 @@ Define observability, rollout, rollback, data reconciliation, and ownership befo
 When enterprise pipelines, infrastructure, hosting, or environment access are owned externally,
 record the owning team, service-management request, required acceptance evidence, and current status.
 Do not substitute speculative organization-specific deployment files for that governed handoff.
+When an approved platform profile is selected, build the release artifact once, promote its immutable
+identity, render and validate the exact deployment input for each environment, fail on unresolved
+configuration, verify rollout and health, and persist evidence before promotion. Platform rollback
+does not replace schema compatibility, reconciliation, backup, or restore evidence.
 After release, turn recurring defects or review comments into a changed profile, template,
 validator, generator, or test. A retrospective note alone is not a factory improvement.
 
@@ -204,6 +219,7 @@ run `python3 scripts/validate_publication.py .` with the private denylist before
 ## Definition Of Done
 
 - Contract and side effects are traceable to legacy evidence.
+- The slice and evidence receipts identify the reviewed request-context ID, revision, and phase limit.
 - The target architecture is traceable to reviewed legacy analysis and compared alternatives.
 - Known-bad detection proves the harness can fail.
 - Every staged capability has an owner, safeguards, target stage, review date, and acceptance criteria.

@@ -222,6 +222,41 @@ def validate_delivery_handoffs(value: Any, errors: list[str]) -> None:
         errors.append("delivery handoff IDs must be unique")
 
 
+def validate_platform_selection(
+    value: Any,
+    delivery_handoffs: Any,
+    errors: list[str],
+) -> None:
+    label = "design-review.platform"
+    if not isinstance(value, dict):
+        errors.append(f"{label} must be an object")
+        return
+
+    decision = value.get("decision")
+    if decision not in {"not-selected", "external-handoff", "selected"}:
+        errors.append(
+            f"{label}.decision must be not-selected, external-handoff, or selected"
+        )
+    for field in ("owner", "reason"):
+        if not isinstance(value.get(field), str) or not value[field].strip():
+            errors.append(f"{label}.{field} must be a non-empty string")
+    require_boolean(value.get("reviewed"), f"{label}.reviewed", errors)
+
+    if decision == "selected":
+        for field in ("selectedProfile", "selectedProfileVersion"):
+            if not isinstance(value.get(field), str) or not value[field].strip():
+                errors.append(f"{label}.{field} is required when a platform is selected")
+        if value.get("profileFit") not in {"fit", "adapt"}:
+            errors.append(f"{label}.profileFit must be fit or adapt when a platform is selected")
+
+    if decision == "external-handoff" and (
+        not isinstance(delivery_handoffs, list) or not delivery_handoffs
+    ):
+        errors.append(
+            f"{label}.decision external-handoff requires at least one delivery handoff"
+        )
+
+
 def validate_design(slice_directory: Path, errors: list[str]) -> None:
     design_files = (
         "slice.md",
@@ -241,6 +276,15 @@ def validate_design(slice_directory: Path, errors: list[str]) -> None:
     review = load_json(slice_directory / "design-review.json", errors)
     if review.get("status") != "approved":
         errors.append("design-review.status must be approved")
+
+    request_context = review.get("requestContext", {})
+    for field in ("id", "revision"):
+        if not isinstance(request_context.get(field), str) or not request_context[field].strip():
+            errors.append(f"design-review.requestContext.{field} must be a non-empty string")
+    if request_context.get("maximumPhase") not in {"implementation", "review-ready"}:
+        errors.append(
+            "design-review.requestContext.maximumPhase must authorize implementation or review-ready work"
+        )
 
     legacy_analysis = review.get("legacyAnalysis", {})
     require_boolean(legacy_analysis.get("complete"), "design-review.legacyAnalysis.complete", errors)
@@ -280,7 +324,9 @@ def validate_design(slice_directory: Path, errors: list[str]) -> None:
     require_boolean(plan.get("reviewed"), "design-review.implementationPlan.reviewed", errors)
 
     validate_deferred_capabilities(review.get("deferredCapabilities"), errors)
-    validate_delivery_handoffs(review.get("deliveryHandoffs"), errors)
+    delivery_handoffs = review.get("deliveryHandoffs")
+    validate_delivery_handoffs(delivery_handoffs, errors)
+    validate_platform_selection(review.get("platform"), delivery_handoffs, errors)
 
     observability = review.get("observability", {})
     levels = {"Trace", "Debug", "Information", "Warning", "Error", "Critical"}
@@ -526,6 +572,18 @@ def validate_receipts(slice_directory: Path, manifest: dict[str, Any], errors: l
 
 def validate_factory_metrics(slice_directory: Path, errors: list[str]) -> None:
     metrics = load_json(slice_directory / "factory-metrics.json", errors)
+    if metrics.get("schemaVersion") != 2:
+        errors.append("factory-metrics.schemaVersion must be 2")
+    design_review = load_json(slice_directory / "design-review.json", errors)
+    expected_request = design_review.get("requestContext", {})
+    request_context = metrics.get("requestContext")
+    if not isinstance(request_context, dict):
+        errors.append("factory-metrics.requestContext must be an object")
+    elif any(
+        request_context.get(field) != expected_request.get(field)
+        for field in ("id", "revision")
+    ):
+        errors.append("factory-metrics.requestContext must match design-review.requestContext")
     if metrics.get("profileDecision") not in {"fit", "adapt", "reject"}:
         errors.append("factory-metrics.profileDecision must be fit, adapt, or reject")
     durations = metrics.get("durationMinutes")
@@ -547,6 +605,70 @@ def validate_factory_metrics(slice_directory: Path, errors: list[str]) -> None:
         if value < 0 or not value.is_integer():
             errors.append(f"factory-metrics.{name} must be a non-negative integer")
 
+    autonomous_run = metrics.get("autonomousRun")
+    if not isinstance(autonomous_run, dict):
+        errors.append("factory-metrics.autonomousRun must be an object")
+        return
+    elapsed = require_number(
+        autonomous_run.get("elapsedMinutes"),
+        "factory-metrics.autonomousRun.elapsedMinutes",
+        errors,
+    )
+    if elapsed < 0:
+        errors.append("factory-metrics.autonomousRun.elapsedMinutes must not be negative")
+    for name in (
+        "completedTasks",
+        "failedTasks",
+        "blockedTasks",
+        "retries",
+        "localWorkerInvocations",
+        "cloudSupervisorInvocations",
+        "cloudInputTokens",
+        "cloudOutputTokens",
+    ):
+        value = require_number(
+            autonomous_run.get(name), f"factory-metrics.autonomousRun.{name}", errors
+        )
+        if value < 0 or not value.is_integer():
+            errors.append(
+                f"factory-metrics.autonomousRun.{name} must be a non-negative integer"
+            )
+    cost = autonomous_run.get("cloudCost")
+    if not isinstance(cost, dict):
+        errors.append("factory-metrics.autonomousRun.cloudCost must be an object")
+    else:
+        currency = cost.get("currency")
+        if not isinstance(currency, str) or not re.fullmatch(r"[A-Z]{3}", currency):
+            errors.append(
+                "factory-metrics.autonomousRun.cloudCost.currency must be an ISO-style currency code"
+            )
+        amount = require_number(
+            cost.get("amount"), "factory-metrics.autonomousRun.cloudCost.amount", errors
+        )
+        if amount < 0:
+            errors.append("factory-metrics.autonomousRun.cloudCost.amount must not be negative")
+    review_minutes = require_number(
+        autonomous_run.get("humanReviewMinutes"),
+        "factory-metrics.autonomousRun.humanReviewMinutes",
+        errors,
+    )
+    if review_minutes < 0:
+        errors.append("factory-metrics.autonomousRun.humanReviewMinutes must not be negative")
+    if autonomous_run.get("stopReason") not in {
+        "completed",
+        "policy-stop",
+        "budget-exhausted",
+        "retry-limit",
+        "operator-stop",
+        "not-applicable",
+    }:
+        errors.append("factory-metrics.autonomousRun.stopReason is invalid")
+    require_boolean_value(
+        autonomous_run.get("firstPassAccepted"),
+        "factory-metrics.autonomousRun.firstPassAccepted",
+        errors,
+    )
+
 
 def validate_complete(slice_directory: Path, errors: list[str]) -> None:
     validate_design(slice_directory, errors)
@@ -559,6 +681,9 @@ def validate_complete(slice_directory: Path, errors: list[str]) -> None:
     for field in ("sliceId", "sourceRevision", "targetRevision", "fixtureRevision"):
         if not isinstance(manifest.get(field), str) or not manifest[field].strip():
             errors.append(f"evidence.{field} must be a non-empty string")
+    design_review = load_json(slice_directory / "design-review.json", errors)
+    if manifest.get("requestContext") != design_review.get("requestContext"):
+        errors.append("evidence.requestContext must match design-review.requestContext")
     for field in (
         "knownBadDetected",
         "legacyBaselineAccepted",

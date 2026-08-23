@@ -3,7 +3,7 @@ schema_version: 1
 profile:
   id: aspnet-core-ef-v1
   type: target
-  version: 1.1.0
+  version: 1.2.0
   kernel_compatibility: 1.x
   status: reference
 
@@ -152,6 +152,18 @@ delivery_ownership:
     - expected checks and acceptance evidence
     - status and review date
   platform_rule: Select an organization-approved platform profile; do not generate speculative deployment assets.
+
+platform_selection:
+  required_before_release: true
+  outcomes: [fit, adapt, reject]
+  compatible_reference_profiles:
+    - id: kubernetes-helm-v1
+      version: 1.0.0
+      path: ../../../platform-profiles/kubernetes-helm-v1/platform-profile.yaml
+  rules:
+    - Record no selection, an externally owned handoff, or a reviewed platform profile and version during design.
+    - A compatible reference profile still requires organization approval and workload-specific fit-gap review.
+    - Do not copy private environment values or organization-specific delivery assets into this pack.
 
 quality_gates:
   - restore with locked dependencies in CI

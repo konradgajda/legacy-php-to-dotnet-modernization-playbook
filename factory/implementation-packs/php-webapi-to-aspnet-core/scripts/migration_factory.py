@@ -83,8 +83,8 @@ def validate_command(label: str, value: Any, required: bool = False) -> None:
 def validate_input(data: dict[str, Any], check_paths: bool = True) -> None:
     reject_embedded_secrets(data)
 
-    if data.get("schemaVersion") != 1:
-        raise InputError("'schemaVersion' must be 1.")
+    if data.get("schemaVersion") != 2:
+        raise InputError("'schemaVersion' must be 2.")
 
     migration_id = require_string(data, "migrationId")
     if not re.fullmatch(r"[a-z][a-z0-9-]+", migration_id):
@@ -93,6 +93,37 @@ def validate_input(data: dict[str, Any], check_paths: bool = True) -> None:
     solution_name = require_string(data, "solutionName")
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9.]+", solution_name):
         raise InputError("'solutionName' must start with a letter and contain letters, digits, or periods.")
+
+    request_context = data.get("requestContext")
+    if not isinstance(request_context, dict):
+        raise InputError("'requestContext' must be an object.")
+    request_context_path = Path(require_string(request_context, "path")).expanduser()
+    request_id = require_string(request_context, "requestId")
+    require_string(request_context, "revision")
+    maximum_phase = require_string(request_context, "maximumPhase")
+    if maximum_phase not in {"discovery", "test-design", "design", "implementation", "review-ready"}:
+        raise InputError("'requestContext.maximumPhase' is invalid.")
+    if not request_context_path.is_absolute():
+        raise InputError("'requestContext.path' must be absolute.")
+    if not re.fullmatch(r"[a-z][a-z0-9-]+", request_id):
+        raise InputError("'requestContext.requestId' must use lowercase letters, digits, and hyphens.")
+    if check_paths:
+        try:
+            request_document = yaml.safe_load(request_context_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, yaml.YAMLError) as error:
+            raise InputError(f"Cannot load request context {request_context_path}: {error}") from error
+        if not isinstance(request_document, dict) or request_document.get("schemaVersion") != 1:
+            raise InputError("Referenced request context must use schemaVersion 1.")
+        referenced_id = request_document.get("request", {}).get("id")
+        if referenced_id != request_id:
+            raise InputError(
+                f"Referenced request context ID '{referenced_id}' does not match '{request_id}'."
+            )
+        referenced_phase = request_document.get("execution", {}).get("maximumPhase")
+        if referenced_phase != maximum_phase:
+            raise InputError(
+                f"Referenced request context maximum phase '{referenced_phase}' does not match '{maximum_phase}'."
+            )
 
     legacy_repository = Path(require_string(data, "legacyRepository")).expanduser()
     target_repository = Path(require_string(data, "targetRepository")).expanduser()
@@ -183,6 +214,10 @@ def managed_factory_files(target: Path) -> dict[Path, Path]:
         TARGET_CONTROLS_ROOT / "AGENTS.md": target / "AGENTS.md",
         TARGET_CONTROLS_ROOT / ".github/copilot-instructions.md": target / ".github/copilot-instructions.md",
         PLAYBOOK_ROOT / "scripts/validate_publication.py": target / "scripts/validate_publication.py",
+        PLAYBOOK_ROOT / "scripts/validate_request_context.py": target / "scripts/validate_request_context.py",
+        PLAYBOOK_ROOT / "factory/schemas/migration-request-context.schema.json": target / "schemas/migration-request-context.schema.json",
+        PLAYBOOK_ROOT / "factory/templates/migration-request-context.example.yaml": target / "templates/migration-request-context.example.yaml",
+        PLAYBOOK_ROOT / "factory/templates/migration-request-context.md": target / "templates/migration-request-context.md",
         FACTORY_ROOT / "requirements.txt": target / "requirements-migration-factory.txt",
     }
     for source in (FACTORY_ROOT / "docs").glob("*.md"):
@@ -365,6 +400,10 @@ def new_slice(input_path: Path, slice_id: str, method: str, route: str, capabili
     slice_text = (FACTORY_ROOT / "templates/migration-slice.md").read_text(encoding="utf-8")
     slice_text = slice_text.replace("<capability>", capability)
     slice_text = slice_text.replace("- Slice ID: TODO_REQUIRED", f"- Slice ID: {slice_id}")
+    slice_text = slice_text.replace(
+        "- Request context ID/revision: TODO_REQUIRED",
+        f"- Request context ID/revision: {data['requestContext']['requestId']} / {data['requestContext']['revision']}",
+    )
     (slice_directory / "slice.md").write_text(slice_text, encoding="utf-8")
 
     for template_name, destination_name in (
@@ -385,6 +424,10 @@ def new_slice(input_path: Path, slice_id: str, method: str, route: str, capabili
     lld_text = lld_text.replace("TODO_REQUIRED Capability", capability, 1)
     lld_text = lld_text.replace("- Slice ID: TODO_REQUIRED", f"- Slice ID: {slice_id}")
     lld_text = lld_text.replace("- Endpoint(s): TODO_REQUIRED", f"- Endpoint(s): {normalized_method} {route}")
+    lld_text = lld_text.replace(
+        "- Request context ID/revision: TODO_REQUIRED",
+        f"- Request context ID/revision: {data['requestContext']['requestId']} / {data['requestContext']['revision']}",
+    )
     (slice_directory / "lld.md").write_text(lld_text, encoding="utf-8")
 
     adr_text = (FACTORY_ROOT / "templates/architecture-decision.md").read_text(encoding="utf-8")
@@ -412,6 +455,8 @@ def new_slice(input_path: Path, slice_id: str, method: str, route: str, capabili
 
     metrics = json.loads((FACTORY_ROOT / "templates/factory-metrics.json").read_text(encoding="utf-8"))
     metrics["sliceId"] = slice_id
+    metrics["requestContext"]["id"] = data["requestContext"]["requestId"]
+    metrics["requestContext"]["revision"] = data["requestContext"]["revision"]
     (slice_directory / "factory-metrics.json").write_text(
         json.dumps(metrics, indent=2) + "\n", encoding="utf-8"
     )
@@ -420,6 +465,9 @@ def new_slice(input_path: Path, slice_id: str, method: str, route: str, capabili
         (FACTORY_ROOT / "templates/design-review.json").read_text(encoding="utf-8")
     )
     design_review["sliceId"] = slice_id
+    design_review["requestContext"]["id"] = data["requestContext"]["requestId"]
+    design_review["requestContext"]["revision"] = data["requestContext"]["revision"]
+    design_review["requestContext"]["maximumPhase"] = data["requestContext"]["maximumPhase"]
     (slice_directory / "design-review.json").write_text(
         json.dumps(design_review, indent=2) + "\n", encoding="utf-8"
     )
@@ -428,6 +476,11 @@ def new_slice(input_path: Path, slice_id: str, method: str, route: str, capabili
         (FACTORY_ROOT / "templates/evidence-manifest.json").read_text(encoding="utf-8")
     )
     evidence_manifest["sliceId"] = slice_id
+    evidence_manifest["requestContext"] = {
+        "id": data["requestContext"]["requestId"],
+        "revision": data["requestContext"]["revision"],
+        "maximumPhase": data["requestContext"]["maximumPhase"],
+    }
     evidence_manifest["writeScenariosPresent"] = normalized_method not in {"GET", "HEAD", "OPTIONS"}
     evidence_manifest["commands"]["quality"] = (
         f"python3 scripts/validate_slice.py migration/slices/{slice_id} --phase complete"

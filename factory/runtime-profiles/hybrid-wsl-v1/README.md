@@ -1,0 +1,158 @@
+# Hybrid WSL Factory Runtime v1
+
+This pilot runtime turns a validated Migration Request Context or Factory Job Request into bounded,
+auditable task state.
+It separates a local control plane from an isolated execution plane so the same public runtime can
+be reused with private migration workspaces.
+
+## Recommended Topology
+
+```mermaid
+flowchart LR
+    Owner[Owner-reviewed request] --> N8N[n8n control plane]
+    N8N --> Controller[Deterministic factory controller]
+    Controller --> Local[Local model adapter]
+    Controller --> Cloud[Approved cloud agent adapter]
+    Controller --> Worker[Isolated execution worker]
+    Worker --> Legacy[Sources and templates: read-only]
+    Worker --> Worktree[Target worktree: bounded writes]
+    Worker --> Gates[Build, test, architecture, parity, security gates]
+    Gates --> Evidence[Private receipts and morning report]
+    Evidence --> Owner
+```
+
+Use the local WSL distribution for Docker Desktop, n8n, PostgreSQL/pgvector, Redis, the controller,
+and optionally Ollama. Use a second WSL distribution with its own Docker engine and language SDKs
+for private repositories, worktrees, implementation agents, databases, and deterministic gates.
+WSL localhost forwarding can connect the planes on a single workstation, but bind every pilot
+endpoint to loopback and require an authentication token before exposing a worker API.
+
+The recommended initial migration routing is a cloud supervisor with a local coding worker. A 12 GB NVIDIA
+GPU can run `qwen2.5-coder:14b` in its approximately 9 GB Ollama quantization, but practical context
+must remain bounded so model weights and KV cache fit. Use the cloud route for high-risk design,
+independent review, and difficult diagnosis; use the local route for repeatable characterization,
+implementation, and evidence preparation. Deterministic tools decide gate results.
+
+For a general delivery job, the request may instead select `pinned`, `preferred-first`,
+`cost-optimized`, or `quality-first`. The deterministic model router filters by required role and
+capability, enforces the task ceiling, applies only verified active promotions, and stops on stale
+pricing when `pricingFallback=stop`. The owner can override the preferred model per task.
+
+## What This Pilot Implements
+
+- A versioned runtime profile and pinned container versions.
+- n8n main and queue worker processes backed by PostgreSQL and Redis.
+- An optional GPU-backed Ollama service.
+- A controller that admits only a schema-valid request from a read-only intake mount.
+- Per-run immutable request copy, state, task routing, budgets, retries, and append-only audit events.
+- A validated private model catalog and deterministic preferred/cost/quality router with expiring
+  promotion windows.
+- A worker CLI that executes only a named `local-command` quality gate read from a freshly validated
+  request. Callers cannot submit an arbitrary command.
+- pgvector availability without automatic source ingestion. Retrieval remains disabled until its
+  value and data-governance conditions are demonstrated.
+
+This is Stage 2, not yet Stage 3 overnight autonomy. Agent adapters, worktree lifecycle automation,
+independent review, and morning-report generation must pass a synthetic pilot before unattended
+multi-task execution is enabled.
+
+## Control Plane Setup
+
+Run in the local WSL distribution:
+
+```bash
+cd /absolute/path/to/playbook/factory/runtime-profiles/hybrid-wsl-v1
+cp .env.example .env
+chmod 600 .env
+# Replace every placeholder and point the mounts at private directories.
+docker compose config --quiet
+docker compose up -d postgres redis factory-controller n8n-main n8n-worker
+```
+
+Open n8n only through `http://127.0.0.1:5678`. Create an HTTP Header credential for the controller:
+
+```text
+Authorization: Bearer <FACTORY_CONTROL_TOKEN>
+```
+
+The intake workflow calls `POST http://factory-controller:8080/v1/runs/admit` with:
+
+```json
+{"requestPath":"factory-job.yaml"}
+```
+
+The path is relative to `FACTORY_INPUT_DIR`; absolute paths and traversal are rejected. Call
+`POST /v1/runs/<run-id>/next` to reserve the next dependency-ready task and
+`POST /v1/runs/<run-id>/tasks/<task-id>/result` to record its bounded result and usage. Do not put
+source code or credentials in n8n execution data.
+
+## Optional Local Model
+
+Start Ollama only after the control plane is healthy:
+
+```bash
+docker compose --profile local-model up -d ollama
+docker compose exec ollama ollama pull "${FACTORY_LOCAL_MODEL}"
+docker compose exec ollama ollama run "${FACTORY_LOCAL_MODEL}" "Reply with LOCAL_MODEL_OK only."
+```
+
+The initial model download is large. Keep `OLLAMA_MAX_LOADED_MODELS=1` and do not run concurrent
+local generations on a 12 GB GPU. An embedding model and pgvector indexing are separate, optional
+changes requiring a retrieval evaluation and approved retention policy.
+
+## Execution Plane Gate
+
+Run the worker CLI inside the isolated WSL distribution. It uses that distribution's .NET, Docker,
+and repository paths:
+
+```bash
+python3 worker/factory_worker.py \
+  /absolute/private/path/factory-job.yaml build \
+  --playbook-root /absolute/path/to/playbook \
+  --worktree /absolute/private/path/target/.worktrees/run-id \
+  --receipt-directory /absolute/private/path/run/evidence/worker-receipts
+```
+
+Before execution, the worker validates local paths, reloads the named gate from the request, checks
+that the target workspace is approved for isolated writes, verifies that the execution directory is
+a clean Git worktree under `execution.allowedWritePaths`, and uses `subprocess` without a shell.
+The receipt records the exact command, exit code, duration, request hash, and output hash.
+
+## Cloud Agent Cost Boundary
+
+Do not place an interactive subscription token behind a generic model API. Use a supported agent CLI
+or cloud-agent session under its documented authentication and billing model. For GitHub Copilot CLI,
+invoke one precise bounded task per session, use explicit `--available-tools`, `--allow-tool`,
+`--deny-tool`, `--add-dir`, `--no-ask-user`, and transcript controls, and never use `--allow-all` on a
+non-isolated workspace. Usage-based plans charge by tokens/AI credits; legacy annual plans may still
+use premium requests. Record the actual billing mode and reported cost in the run metrics.
+
+Set `preferredModelRef` in the private request. Do not hard-code a provider's current model names or
+prices in this public profile. Refresh the private catalog from the models and billing view available
+to the account, give promotions explicit start/end and verification timestamps, and pass the
+resolved CLI model with `--model`. A promotion changes routing only while its evidence is current.
+If the model preference itself depends on that price, bind it to `preferredModelCondition`; after
+the exact `endsAt` instant the router stops, excludes the preferred model, or re-optimizes according
+to `onInactive`. It never repeats a date-bounded promotion on a later weekend.
+
+Example deterministic selection:
+
+```bash
+python3 controller/model_router.py \
+  --catalog /private/intake/model-catalog.yaml \
+  --request /private/intake/factory-job.yaml \
+  --task implement-site --role implementer \
+  --capability code-generation
+```
+
+## Promotion Checklist
+
+Do not enable unattended writes until a synthetic pilot proves all of the following:
+
+- Invalid, over-budget, path-traversal, and blocking-decision requests are rejected.
+- The worker cannot execute a caller-supplied command or write outside the approved worktree.
+- A controlled known-bad result fails the differential harness.
+- Local and cloud routes both persist usage and evidence without source content in n8n logs.
+- Model or worker failure reaches a declared stop state without retry loops.
+- No operation can merge, push, deploy, cut over traffic, mutate production data, or change a
+  contract without a separate human action.

@@ -171,3 +171,44 @@ Parity-first delivery reduces immediate risk, but leaving all consolidation and 
 - **Every target-profile release**: review architecture, dependencies, platform versions, security, observability, deployment defaults, golden solutions, and validators.
 
 Do not optimize from intuition alone, and do not preserve demonstrably harmful behavior merely because it matches the legacy implementation. Use measured evidence, explicit ownership, and reversible changes.
+
+## 14. Treat Delivery as a Versioned Contract
+
+Application structure and platform realization change for different reasons. Keep technology-target
+rules separate from a selected platform profile, but do not reduce delivery to an informal handoff.
+
+A reusable delivery contract should require:
+
+- One immutable application artifact built once and promoted without rebuilding.
+- Traceability from source revision through image digest, deployment package, configuration, and release.
+- Deterministic rendering and validation of the exact deployment manifest before a platform change.
+- Explicit separation of non-secret configuration, secret references, and private environment input.
+- Startup, readiness, and liveness checks aligned with real application and dependency semantics.
+- A failed rollout or smoke check to block promotion automatically.
+- Tested application rollback plus separate schema-compatibility, reconciliation, backup, and restore controls.
+- Recorded owners, approvals, exceptions, expiry dates, and per-environment acceptance evidence.
+
+An internal reference implementation can reveal these invariants, but its files are not reusable
+public assets. Rewrite the invariant from first principles and validate it with synthetic examples.
+
+## 15. Measure Freedom to Change, Not Only Technical Parity
+
+A migration creates durable value when consumers keep the behavior they need while implementations
+and consumers can evolve independently. Record not only latency and defect rates, but also systems,
+repositories, consumers, and coordinated deployments affected by a representative change.
+
+Stable V1 compatibility, an optional deliberate V2 contract, application-owned ports, replaceable
+adapters, and controlled routing can reduce the future blast radius. Validate this with a synthetic
+change-impact exercise and consumer-usage telemetry rather than claiming architectural flexibility
+from the presence of interfaces alone. Proxy and ingress remain a routing control plane; business
+decisions stay in application or domain policy.
+
+## 16. Add Advanced Capabilities Only When Evidence Pays for Their Cognitive Load
+
+Event brokers, real-time client updates, streaming, binary protocols, caches, specialized read
+models, and multi-agent parallelism are optional capabilities, not default proof of modernity.
+Select them when workload semantics and measurements justify their operational and learning cost.
+
+Keep the common path simple, provide controlled extension points, and test how quickly another
+competent developer can make a safe change. The profile can contain advanced capabilities while its
+golden path exposes only the complexity required by the selected workload.

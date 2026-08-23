@@ -1,6 +1,6 @@
 # Implementation Pack Assessment
 
-Assessment date: 2026-08-21
+Assessment date: 2026-08-23
 
 ## Summary
 
@@ -43,6 +43,10 @@ organization-specific platform engineering.
 - The target profile now drives dependency validation and structurally isolates controllers from infrastructure.
 - Versioned pack adoption prevents bootstrap from silently mixing control generations.
 - Promotion commands can emit receipts containing exit codes, versions, revisions, and hashes.
+- Platform selection is explicit, and the neutral Kubernetes/Helm reference records immutable-artifact,
+  manifest-validation, rollout, health, rollback, recovery-boundary, ownership, and evidence requirements.
+- A validated owner request now bounds domains, workspaces, data policy, hybrid model routing,
+  tasks, autonomy, budgets, gates, protected actions, stop conditions, and morning-report evidence.
 
 ## Current Solution-Implementation Priorities
 
@@ -55,7 +59,7 @@ organization-specific platform engineering.
 ## Tracked External Or Later Work
 
 - Enterprise CI/CD, infrastructure, hosting, credentials, and production access integration.
-- Organization-specific deployment profiles such as Azure Web Apps or Kubernetes.
+- Organization-specific realization and acceptance of platform profiles, pipelines, and environments.
 - Public project contribution, security-reporting, and community-governance files.
 - A broader cross-platform parity runner if LINQPad no longer fits the selected environment.
 

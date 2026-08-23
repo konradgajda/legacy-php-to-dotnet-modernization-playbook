@@ -1,0 +1,245 @@
+schemaVersion: 1
+request:
+  id: synthetic-client-site-overnight
+  title: Build a review-ready website from approved materials and a template
+  ownerRole: delivery-owner
+  createdAt: "2030-01-05"
+  requestedMode: bounded-overnight
+job:
+  type: greenfield-website
+  implementationPack:
+    id: greenfield-website-v1
+    version: 0.1.0
+    status: selected
+  objective: Produce a responsive, accessible review build without publishing it.
+  deliverables:
+    - Website implementation in an isolated target worktree.
+    - Evidence pack and morning report.
+  successCriteria:
+    - Approved content and visual direction are represented without inventing claims.
+    - Required deterministic gates pass.
+    - No deployment, merge, or external publication occurs.
+workspaces:
+  - id: source-materials
+    role: source
+    transport: wsl
+    hostAlias: private-execution-plane
+    rootPath: /private-workspaces/synthetic-site/materials
+    access: read-only
+    isolation: none
+    startingRevision: owner-approved-material-set-v1
+  - id: site-template
+    role: template
+    transport: wsl
+    hostAlias: private-execution-plane
+    rootPath: /private-workspaces/synthetic-site/template
+    access: read-only
+    isolation: none
+    startingRevision: synthetic-template-revision
+  - id: target-site
+    role: target
+    transport: wsl
+    hostAlias: private-execution-plane
+    rootPath: /private-workspaces/synthetic-site/target
+    access: isolated-write
+    isolation: worktree
+    startingRevision: synthetic-target-revision
+materials:
+  - id: approved-copy
+    type: content
+    workspaceId: source-materials
+    path: content/approved-copy.md
+    authority: 1
+    classification: internal
+    cloudPolicy: redacted
+    usageApprovalReference: approvals/material-usage.md
+  - id: approved-brand
+    type: brand
+    workspaceId: source-materials
+    path: brand/
+    authority: 1
+    classification: internal
+    cloudPolicy: redacted
+    usageApprovalReference: approvals/material-usage.md
+  - id: implementation-template
+    type: template
+    workspaceId: site-template
+    path: ./
+    authority: 2
+    classification: internal
+    cloudPolicy: redacted
+    usageApprovalReference: approvals/template-license.md
+dataGovernance:
+  highestClassification: internal
+  localProcessingApproved: true
+  cloudPolicy: redacted
+  productionDataAccess: forbidden
+  retentionDays: 30
+  approvalReference: approvals/data-processing.md
+execution:
+  autonomyLevel: isolated-write
+  maxTasks: 6
+  maxDurationMinutes: 480
+  maxRetriesPerTask: 2
+  cloudBudget:
+    currency: EUR
+    maxAmount: 20
+  allowedCommandPrefixes:
+    - npm ci
+    - npm run
+    - git status
+  allowedWritePaths:
+    - /private-workspaces/synthetic-site/target/.worktrees/synthetic-client-site-overnight
+  continueIndependentTasksAfterFailure: true
+  prohibitedActions:
+    - merge
+    - history-rewrite
+    - deployment
+    - traffic-cutover
+    - production-data-write
+    - destructive-data-change
+    - contract-change
+    - secret-entry
+    - external-message
+    - external-publication
+    - permission-escalation
+modelRouting:
+  deterministicToolsFirst: true
+  cloudEnabled: true
+  selectionPolicy:
+    mode: cost-optimized
+    preferredModelRef: github-fast-model
+    allowedFallbackModelRefs:
+      - local-qwen-coder
+      - github-fast-model
+      - github-reasoning-model
+    catalogPath: model-catalog.yaml
+    catalogMaxAgeHours: 24
+    promotionHandling: verified-active-only
+    pricingFallback: stop
+    maxCostWeightPerInvocation: 6
+    taskOverrides:
+      - taskId: inspect-materials
+        mode: cost-optimized
+        preferredModelRef: github-fast-model
+        maxCostWeightPerInvocation: 2
+      - taskId: implement-site
+        mode: preferred-first
+        preferredModelRef: github-code-model
+        maxCostWeightPerInvocation: 6
+        preferredModelCondition:
+          promotionRef: synthetic-weekend-code-discount
+          onInactive: reoptimize
+      - taskId: verify-site
+        mode: quality-first
+        preferredModelRef: github-reasoning-model
+        maxCostWeightPerInvocation: 6
+tasks:
+  - id: inspect-materials
+    kind: discover
+    risk: low
+    modelRole: coordinator
+    requiredCapabilities: [summarization]
+    dependsOn: []
+    fileScope: [content-inventory.md]
+    doneWhen:
+      - Every supplied material has an authority and intended placement.
+      - Missing or contradictory content is reported without invention.
+  - id: implement-site
+    kind: implement
+    risk: medium
+    modelRole: implementer
+    requiredCapabilities: [code-generation, code-editing]
+    dependsOn: [inspect-materials]
+    fileScope: [src, public, tests]
+    doneWhen:
+      - The site follows the approved template and content inventory.
+      - No files outside the approved worktree are changed.
+  - id: verify-site
+    kind: verify
+    risk: medium
+    modelRole: verifier
+    requiredCapabilities: [code-review]
+    dependsOn: [implement-site]
+    fileScope: [src, public, tests, evidence]
+    doneWhen:
+      - All required gates pass and evidence receipts are recorded.
+      - Visual or content uncertainties are listed for owner review.
+qualityGates:
+  - id: install
+    required: true
+    execution: local-command
+    command: [npm, ci]
+    acceptanceCriteria: [Dependencies install from the approved lock file.]
+  - id: build
+    required: true
+    execution: local-command
+    command: [npm, run, build]
+    acceptanceCriteria: [The production build completes without errors.]
+  - id: lint
+    required: true
+    execution: local-command
+    command: [npm, run, lint]
+    acceptanceCriteria: [The configured lint gate passes.]
+  - id: test
+    required: true
+    execution: local-command
+    command: [npm, run, test]
+    acceptanceCriteria: [The configured automated tests pass.]
+  - id: accessibility
+    required: true
+    execution: local-command
+    command: [npm, run, test:accessibility]
+    acceptanceCriteria: [The approved automated accessibility threshold passes.]
+  - id: visual
+    required: true
+    execution: local-command
+    command: [npm, run, test:visual]
+    acceptanceCriteria: [Visual regression differences are either absent or explicitly reported.]
+approvals:
+  inputReviewed: true
+  materialUsageApproved: true
+  dataProcessingApproved: true
+  cloudUseApproved: true
+  isolatedWritesApproved: true
+  qualityStrategyReviewed: true
+  gateHarnessKnownBadDetected: true
+  designDirectionApproved: true
+  externalDraftApproved: false
+  protectedActions:
+    merge: human
+    deployment: human
+    externalPublication: human
+    productionDataMutation: human
+    contractChange: human
+    destructiveChange: human
+stopConditions:
+  - secret-required
+  - permission-required
+  - contract-change
+  - destructive-change
+  - business-decision
+  - budget-exhausted
+  - retry-limit
+  - workspace-scope-violation
+  - unapproved-cloud-context
+  - stale-model-catalog
+  - quality-gate-failure
+  - material-usage-unclear
+outputs:
+  rootPath: /private-workspaces/synthetic-site/target/runs/synthetic-client-site-overnight
+  changesMode: worktree
+  morningReport: morning-report.md
+  evidenceManifest: evidence-manifest.json
+  auditLog: audit.jsonl
+  requiredContents:
+    - Completed, failed, and blocked tasks with reasons.
+    - Selected models, catalog timestamp, active promotions, usage, and cost.
+    - Changed files, quality-gate receipts, and unresolved review items.
+openDecisions:
+  - id: optional-secondary-page
+    question: Should an optional secondary page be created when source copy is incomplete?
+    ownerRole: delivery-owner
+    status: non-blocking
+    resolution: ""
+    fallback: Omit the page and report the missing approved content.

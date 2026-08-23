@@ -3,11 +3,13 @@
 ## Identity
 
 - Slice ID: TODO_REQUIRED
+- Request context ID/revision: TODO_REQUIRED
 - Owner: TODO_REQUIRED
 - Source revision: TODO_REQUIRED
 - Target revision/branch: TODO_REQUIRED
 - Source profile/version: TODO_REQUIRED
 - Target profile/version: TODO_REQUIRED
+- Platform decision/profile/version: TODO_REQUIRED (`not-selected`, `external-handoff`, or selected profile)
 - Risk: TODO_REQUIRED (low / medium / high)
 
 ## Scope
@@ -92,6 +94,7 @@ delivery capability is owned outside the solution team. Use `None` when no hando
 - Allocated bytes and GC evidence: TODO_REQUIRED
 - Observability and alerts: TODO_REQUIRED
 - Structured warning/error scenarios and correlation/redaction evidence: TODO_REQUIRED
+- Immutable artifact, rendered deployment input, rollout, health, and promotion evidence: TODO_REQUIRED or `Not selected by this slice`
 - Normal log level and audited, time-bounded diagnostic override: TODO_REQUIRED
 - Rollout: TODO_REQUIRED
 - Rollback: TODO_REQUIRED

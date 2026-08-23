@@ -14,19 +14,31 @@ Every migration increment should therefore:
 - Produce evidence that supports an explicit release decision.
 - Convert mistakes and rework into durable factory improvements.
 - Improve maintainability and performance at a controlled cadence.
+- Lower the measured blast radius and cost of a representative future change.
 
 ## Kernel, Profiles, Slices, and Evidence
 
 | Layer | Stability | Responsibility |
 | --- | --- | --- |
 | Migration kernel | Stable across technologies | Risk model, discovery, traceability, fit-gap, verification, rollout, recovery, governance, and learning |
+| Request context | Versioned per owner-approved run | Objective, domains, workspaces, profiles, data policy, autonomy, budgets, gates, stop conditions, and outputs |
 | Source profile | Replaceable per source stack | Route, dependency, schema, job, UI, runtime, and behavior extraction |
-| Target profile | Replaceable per target stack | Architecture, dependencies, coding conventions, deployment, tests, and validators |
+| Target profile | Replaceable per target stack | Application architecture, dependencies, coding conventions, runtime behavior, tests, and validators |
+| Platform profile | Optional and replaceable per approved delivery platform | Artifact, configuration, deployment, promotion, rollback, operational controls, and evidence |
 | Implementation pack | Replaceable per source, target, and workload pairing | Executable workflow, schemas, templates, harnesses, generators, and specialized validators |
 | Migration slice | Short-lived delivery unit | One bounded business capability moved through the kernel using selected profiles |
 | Evidence system | Accumulates across slices | Observations, comparisons, decisions, defects, performance, recovery, and lessons |
 
 Examples of source profiles include PHP/Laravel, Java/Spring, .NET Framework, COBOL, or a proprietary platform. Examples of target profiles include ASP.NET Core, Spring Boot, Node.js, a managed SaaS capability, or a packaged replacement. The kernel should not change merely because those selections change.
+
+Technology-agnostic does not mean purpose-agnostic. This kernel remains the modernization method.
+The surrounding task runtime, budgets, private-workspace boundary, model routing, audit, and human
+controls may also serve a greenfield delivery job, but that job must select its own implementation
+pack and must not inherit legacy characterization, coexistence, or cutover rules by accident.
+
+A platform profile is selected only when delivery realization is in scope and approved. It keeps
+application architecture independent from organization-specific pipeline, cluster, hosting, and
+service-management choices while making their required contracts and evidence explicit.
 
 An implementation pack binds compatible profiles to one workload shape without redefining the
 kernel. HTTP APIs, event-driven flows, batch workloads, and UIs may need different contracts,
@@ -35,8 +47,10 @@ harnesses, generators, and validators even when they share source or target tech
 ```mermaid
 flowchart LR
     Objective[Business objective and risk tolerance] --> Kernel[Technology-agnostic migration kernel]
+    Request[Validated request context] --> Slice[Integrated migration slice]
     Source[Versioned source profile] --> Slice[Integrated migration slice]
     Target[Versioned target profile] --> Slice
+    Platform[Optional platform profile] --> Slice
     Kernel --> Slice
     Slice --> Evidence[Verification and operational evidence]
     Evidence --> Decision{Release decision}

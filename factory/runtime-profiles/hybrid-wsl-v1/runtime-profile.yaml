@@ -1,0 +1,90 @@
+schema_version: 1
+
+profile:
+  id: hybrid-wsl-v1
+  type: factory-runtime
+  version: 0.2.0
+  status: pilot
+  automation_stage: assisted-factory
+
+topology:
+  control_plane:
+    placement: local-wsl
+    responsibilities:
+      - validate and admit owner requests
+      - persist run state and audit events
+      - schedule bounded tasks
+      - route approved work between model adapters
+      - present workflow state through n8n
+    components:
+      - factory-controller
+      - n8n-main
+      - n8n-worker
+      - postgresql-with-pgvector
+      - redis
+      - optional-ollama
+  execution_plane:
+    placement: isolated-wsl
+    responsibilities:
+      - hold authorized sources, templates, targets, harnesses, and evidence workspaces
+      - create approved worktrees
+      - invoke agent CLIs with least privilege
+      - execute deterministic gates from the validated request
+      - retain private evidence outside the public playbook
+    components:
+      - factory-worker-cli
+      - implementation-pack-controls
+      - language-runtimes
+      - isolated-docker-engine
+
+model_routing:
+  recommended_default: owner-preferred-capability-and-cost-policy
+  catalog:
+    location: private-intake-workspace
+    schema: factory-model-catalog-v1
+    freshness: owner-defined-with-explicit-expiry
+    promotions: verified-explicit-time-windows-only
+    stale_default: stop
+  selection_modes: [pinned, preferred-first, cost-optimized, quality-first]
+  local:
+    provider: ollama
+    model: qwen2.5-coder:14b
+    roles: [characterizer, implementer, evidence-recorder]
+    constraints:
+      - use only content permitted by the request context
+      - keep context focused on one bounded task
+      - accept deterministic gate results as authoritative
+  cloud:
+    adapter: owner-approved-agent-cli
+    roles: [coordinator, architecture-reviewer, verifier, security-reviewer]
+    constraints:
+      - use the request context cloud policy and budget
+      - transmit only approved, minimized context
+      - never treat a model response as promotion evidence
+
+security:
+  invariants:
+    - n8n has no source or target repository mount
+    - the controller can read only the declared intake mount and write only the run-state mount
+    - the worker accepts no caller-supplied shell command
+    - the worker resolves a gate command from a freshly validated request
+    - source and template workspaces remain read-only
+    - merge, deployment, publication, cutover, contract changes, and destructive data actions remain human-controlled
+    - credentials and completed request contexts remain outside the public repository
+
+retrieval:
+  default: disabled
+  available_component: pgvector
+  enable_when:
+    - measured retrieval failures persist after deterministic search and versioned context selection
+    - data classification and retention for embeddings are approved
+    - index revision and deletion behavior are defined
+
+promotion:
+  current_limit: one bounded task in one isolated worktree
+  required_exit_evidence:
+    - request admission audit
+    - deterministic gate receipts
+    - model usage and cost metrics
+    - stopped or completed run state
+    - human review outcome
