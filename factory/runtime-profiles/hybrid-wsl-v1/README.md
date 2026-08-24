@@ -11,8 +11,8 @@ be reused with private migration workspaces.
 flowchart LR
     Owner[Owner-reviewed request] --> N8N[n8n control plane]
     N8N --> Controller[Deterministic factory controller]
-    Controller --> Local[Local model adapter]
-    Controller --> Cloud[Approved cloud agent adapter]
+    Controller --> Local[Optional local support adapter]
+    Controller --> Cloud[Approved cloud coding agent]
     Controller --> Worker[Isolated execution worker]
     Worker --> Legacy[Sources and templates: read-only]
     Worker --> Worktree[Target worktree: bounded writes]
@@ -27,16 +27,24 @@ for private repositories, worktrees, implementation agents, databases, and deter
 WSL localhost forwarding can connect the planes on a single workstation, but bind every pilot
 endpoint to loopback and require an authentication token before exposing a worker API.
 
-The recommended initial migration routing is a cloud supervisor with a local coding worker. A 12 GB NVIDIA
-GPU can run `qwen2.5-coder:14b` in its approximately 9 GB Ollama quantization, but practical context
-must remain bounded so model weights and KV cache fit. Use the cloud route for high-risk design,
-independent review, and difficult diagnosis; use the local route for repeatable characterization,
-implementation, and evidence preparation. Deterministic tools decide gate results.
+The recommended initial routing keeps architecture and implementation on approved cloud coding
+agents. Use a balanced coding model with medium reasoning for routine bounded implementation, and a
+frontier coding model with high or greater reasoning for architecture, cross-cutting changes,
+difficult diagnosis, security work, and final review. Keep one capable agent responsible for a task
+from repository inspection through implementation and gate repair so design intent is not lost in a
+handoff to a weaker worker.
+
+A local model is optional support infrastructure, not an implementation or decision authority. A
+12 GB NVIDIA GPU can run a quantized coding model, but limited context, throughput, and capability
+make it unsuitable as the pilot's quality-critical brain. Restrict it to classification,
+summarization, log reduction, context preparation, and evidence drafting. Its output must remain
+advisory and reproducible or reviewed. Deterministic tools decide gate results.
 
 For a general delivery job, the request may instead select `pinned`, `preferred-first`,
-`cost-optimized`, or `quality-first`. The deterministic model router filters by required role and
-capability, enforces the task ceiling, applies only verified active promotions, and stops on stale
-pricing when `pricingFallback=stop`. The owner can override the preferred model per task.
+`cost-optimized`, or `quality-first`. The deterministic model router filters by required role,
+capability, and requested reasoning effort, enforces the task ceiling, applies only verified active
+promotions, and stops on stale pricing when `pricingFallback=stop`. The owner can override the
+preferred model and reasoning effort per task.
 
 ## What This Pilot Implements
 
@@ -87,7 +95,7 @@ The path is relative to `FACTORY_INPUT_DIR`; absolute paths and traversal are re
 `POST /v1/runs/<run-id>/tasks/<task-id>/result` to record its bounded result and usage. Do not put
 source code or credentials in n8n execution data.
 
-## Optional Local Model
+## Optional Local Support Model
 
 Start Ollama only after the control plane is healthy:
 
@@ -98,8 +106,9 @@ docker compose exec ollama ollama run "${FACTORY_LOCAL_MODEL}" "Reply with LOCAL
 ```
 
 The initial model download is large. Keep `OLLAMA_MAX_LOADED_MODELS=1` and do not run concurrent
-local generations on a 12 GB GPU. An embedding model and pgvector indexing are separate, optional
-changes requiring a retrieval evaluation and approved retention policy.
+local generations on a 12 GB GPU. Do not route `implementer`, `architecture-reviewer`,
+`security-reviewer`, or release decisions to this adapter. An embedding model and pgvector indexing
+are separate, optional changes requiring a retrieval evaluation and approved retention policy.
 
 ## Governed Knowledge Index
 

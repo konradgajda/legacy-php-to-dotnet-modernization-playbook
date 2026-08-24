@@ -3,7 +3,7 @@ schema_version: 1
 profile:
   id: hybrid-wsl-v1
   type: factory-runtime
-  version: 0.2.0
+  version: 0.3.0
   status: pilot
   automation_stage: assisted-factory
 
@@ -49,18 +49,29 @@ model_routing:
   local:
     provider: ollama
     model: qwen2.5-coder:14b
-    roles: [characterizer, implementer, evidence-recorder]
+    authority: support-only
+    roles: [context-preparer, evidence-recorder]
     constraints:
       - use only content permitted by the request context
       - keep context focused on one bounded task
+      - do not make architecture, implementation, security, or release decisions
+      - do not write production implementation code
+      - outputs are advisory and must be reproducible or reviewed before use
       - accept deterministic gate results as authoritative
   cloud:
     adapter: owner-approved-agent-cli
-    roles: [coordinator, architecture-reviewer, verifier, security-reviewer]
+    authority: implementation-and-review
+    roles: [coordinator, architecture-reviewer, implementer, verifier, security-reviewer]
     constraints:
       - use the request context cloud policy and budget
       - transmit only approved, minimized context
+      - use explicit task-level reasoning effort from the validated model route
       - never treat a model response as promotion evidence
+  decision_policy:
+    routine_implementation: balanced-coding-model-with-medium-reasoning
+    complex_implementation: frontier-coding-model-with-high-reasoning
+    architecture_security_and_final_review: frontier-coding-model-with-high-or-greater-reasoning
+    local_support: classification-summarization-log-reduction-and-evidence-preparation-only
 
 security:
   invariants:

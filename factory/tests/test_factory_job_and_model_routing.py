@@ -343,6 +343,42 @@ class ModelRoutingTests(unittest.TestCase):
 
         self.assertEqual("github-code-model", selected["modelRef"])
 
+    def test_reasoning_effort_filters_models_and_is_recorded(self) -> None:
+        policy = self.policy("quality-first")
+        policy.pop("preferredModelCondition")
+        policy["allowedFallbackModelRefs"] = [
+            "github-fast-model",
+            "github-code-model",
+            "github-reasoning-model",
+        ]
+        policy["reasoningEffort"] = "high"
+
+        selected = self.router.select_model(
+            self.catalog,
+            policy,
+            "implementer",
+            {"code-generation", "code-editing"},
+            datetime(2030, 1, 7, 6, tzinfo=timezone.utc),
+        )
+
+        self.assertEqual("github-reasoning-model", selected["modelRef"])
+        self.assertEqual("high", selected["reasoningEffort"])
+
+    def test_local_model_is_not_eligible_for_implementation(self) -> None:
+        policy = self.policy("cost-optimized")
+        policy.pop("preferredModelCondition")
+        policy["preferredModelRef"] = "local-qwen-coder"
+        policy["allowedFallbackModelRefs"] = ["local-qwen-coder"]
+
+        with self.assertRaisesRegex(self.router.ModelRoutingError, "No allowed model"):
+            self.router.select_model(
+                self.catalog,
+                policy,
+                "implementer",
+                {"code-generation"},
+                datetime(2030, 1, 7, 6, tzinfo=timezone.utc),
+            )
+
     def test_expired_required_promotion_can_stop_selection(self) -> None:
         policy = self.policy("preferred-first")
         policy["preferredModelCondition"]["onInactive"] = "stop"

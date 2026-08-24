@@ -1088,6 +1088,9 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "reasoningEffort": {
+          "enum": ["none", "low", "medium", "high", "xhigh", "max"]
+        },
         "preferredModelCondition": {
           "$ref": "#/$defs/preferredModelCondition"
         },
@@ -1118,6 +1121,9 @@
               "maxCostWeightPerInvocation": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "reasoningEffort": {
+                "enum": ["none", "low", "medium", "high", "xhigh", "max"]
               },
               "preferredModelCondition": {
                 "$ref": "#/$defs/preferredModelCondition"

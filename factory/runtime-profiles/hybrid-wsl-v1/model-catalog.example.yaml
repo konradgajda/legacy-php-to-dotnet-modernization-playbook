@@ -11,21 +11,26 @@ models:
     adapter: ollama
     model: qwen2.5-coder:14b
     enabled: true
-    roles: [implementer, evidence-recorder]
-    capabilities: [code-generation, code-editing, summarization]
-    qualityTier: 3
+    roles: [context-preparer, evidence-recorder]
+    capabilities: [summarization, classification, log-reduction]
+    qualityTier: 2
     baseCostWeight: 0
     contextPolicy: approved-private
+    supportedReasoningEfforts: [low, medium]
+    defaultReasoningEffort: low
+    notes: Support-only local route; never eligible for architecture or implementation authority.
   - id: github-fast-model
     provider: github-copilot
     adapter: github-copilot-cli
     model: example-fast-model
     enabled: true
-    roles: [coordinator, implementer, verifier]
-    capabilities: [planning, code-generation, code-review, summarization]
+    roles: [context-preparer, implementer, evidence-recorder]
+    capabilities: [code-generation, code-editing, summarization, classification, log-reduction]
     qualityTier: 3
     baseCostWeight: 1
     contextPolicy: redacted
+    supportedReasoningEfforts: [low, medium]
+    defaultReasoningEffort: medium
   - id: github-code-model
     provider: github-copilot
     adapter: github-copilot-cli
@@ -36,16 +41,20 @@ models:
     qualityTier: 4
     baseCostWeight: 2
     contextPolicy: redacted
+    supportedReasoningEfforts: [low, medium, high, xhigh]
+    defaultReasoningEffort: medium
   - id: github-reasoning-model
     provider: github-copilot
     adapter: github-copilot-cli
     model: example-reasoning-model
     enabled: true
-    roles: [coordinator, architecture-reviewer, verifier]
-    capabilities: [architecture, planning, code-review]
+    roles: [coordinator, architecture-reviewer, implementer, verifier, security-reviewer]
+    capabilities: [architecture, planning, code-generation, code-editing, code-review, difficult-diagnosis]
     qualityTier: 5
     baseCostWeight: 6
     contextPolicy: redacted
+    supportedReasoningEfforts: [medium, high, xhigh, max]
+    defaultReasoningEffort: high
 promotions:
   - id: synthetic-weekend-code-discount
     modelRefs: [github-code-model]

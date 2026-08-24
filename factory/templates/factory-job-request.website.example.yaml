@@ -118,15 +118,18 @@ modelRouting:
     promotionHandling: verified-active-only
     pricingFallback: stop
     maxCostWeightPerInvocation: 6
+    reasoningEffort: medium
     taskOverrides:
       - taskId: inspect-materials
         mode: cost-optimized
         preferredModelRef: github-fast-model
         maxCostWeightPerInvocation: 2
+        reasoningEffort: low
       - taskId: implement-site
         mode: preferred-first
         preferredModelRef: github-code-model
         maxCostWeightPerInvocation: 6
+        reasoningEffort: medium
         preferredModelCondition:
           promotionRef: synthetic-weekend-code-discount
           onInactive: reoptimize
@@ -134,11 +137,12 @@ modelRouting:
         mode: quality-first
         preferredModelRef: github-reasoning-model
         maxCostWeightPerInvocation: 6
+        reasoningEffort: high
 tasks:
   - id: inspect-materials
     kind: discover
     risk: low
-    modelRole: coordinator
+    modelRole: context-preparer
     requiredCapabilities: [summarization]
     dependsOn: []
     fileScope: [content-inventory.md]

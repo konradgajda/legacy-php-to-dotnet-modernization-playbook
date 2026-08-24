@@ -18,11 +18,13 @@ synthetic examples.
    use is authorized.
 4. Set autonomy, time/retry/cloud budgets, command prefixes, write paths, prohibited actions, and
    stop conditions.
-5. Set `preferredModelRef`, selection mode, allowed fallbacks, maximum normalized cost, catalog
-   freshness, and promotion handling. Task overrides may pin or prefer another model for a specific
-   role. When a preference is economical only during one promotion, add
+5. Set `preferredModelRef`, selection mode, allowed fallbacks, requested reasoning effort, maximum
+   normalized cost, catalog freshness, and promotion handling. Task overrides may pin or prefer
+   another model and reasoning effort for a specific role. When a preference is economical only
+   during one promotion, add
    `preferredModelCondition.promotionRef` and choose `stop`, `fallback`, or `reoptimize` for the
-   instant that promotion becomes inactive.
+   instant that promotion becomes inactive. Keep local models support-only unless representative
+   evaluations prove they satisfy the same implementation and review gates as the cloud coding route.
 6. Record deterministic gates and demonstrate that the gate harness detects a controlled known-bad
    result before permitting unattended writes.
 7. Keep merge, deployment, external publication, production mutation, contract changes, and

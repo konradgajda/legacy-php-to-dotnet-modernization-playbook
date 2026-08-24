@@ -73,6 +73,11 @@ def load_catalog(path: Path) -> dict[str, Any]:
             )
         if parse_time(promotion["startsAt"]) >= parse_time(promotion["endsAt"]):
             raise ModelRoutingError(f"Promotion {promotion['id']} has an invalid time window")
+    for model in catalog["models"]:
+        if model["defaultReasoningEffort"] not in model["supportedReasoningEfforts"]:
+            raise ModelRoutingError(
+                f"Model {model['id']} default reasoning effort is not supported"
+            )
     return catalog
 
 
@@ -169,6 +174,7 @@ def select_model(
         allowed.add(original_preferred)
     restrict_models = bool(allowed)
     candidates = []
+    requested_reasoning = policy.get("reasoningEffort")
     for model in catalog["models"]:
         if (
             not model["enabled"]
@@ -177,6 +183,8 @@ def select_model(
         ):
             continue
         if role not in model["roles"] or not capabilities.issubset(set(model["capabilities"])):
+            continue
+        if requested_reasoning and requested_reasoning not in model["supportedReasoningEfforts"]:
             continue
         multiplier, promotion_id = (1.0, None)
         if not stale:
@@ -241,6 +249,7 @@ def select_model(
         "adapter": selected["adapter"],
         "model": selected["model"],
         "qualityTier": selected["qualityTier"],
+        "reasoningEffort": requested_reasoning or selected["defaultReasoningEffort"],
         "effectiveCostWeight": selected["effectiveCostWeight"],
         "promotionRef": selected["promotionRef"],
         "catalogId": catalog_info["id"],
