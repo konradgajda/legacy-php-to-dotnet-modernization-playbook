@@ -1,0 +1,42 @@
+schema_version: 1
+
+profile:
+  id: portable-cloud-v1
+  type: factory-runtime
+  version: 0.1.0
+  status: pilot
+  automation_stage: assisted-factory
+
+purpose:
+  - Run rare Factory jobs from a managed laptop when no local GPU or local model is available.
+  - Keep credentials and private execution evidence on the laptop rather than on removable media.
+
+topology:
+  control_plane:
+    placement: laptop-local-cli
+    optional_components: [n8n, postgresql, redis]
+  execution_plane:
+    placement: laptop-local-worktree
+    required_components: [git, python3, codex-cli, workload-language-runtimes]
+    forbidden_components: [ollama, gpu-runtime]
+
+model_routing:
+  local_models: disabled
+  required_adapter: cloud-agent
+  routine_implementation: balanced-coding-model-with-medium-reasoning
+  high_risk_work: frontier-coding-model-with-high-or-greater-reasoning
+  stale_catalog: stop
+
+credential_policy:
+  protected_d_drive: allowed-private-credential-store
+  public_playbook_tree: forbidden
+  codex_authentication: protected-d-drive-auth-store-or-invocation-scoped-api-key
+  github_authentication: protected-d-drive-credential-store-or-ssh-agent
+  request_files: credential-references-only
+  evidence_and_transcripts: never-contain-credential-values
+
+execution:
+  current_limit: one-bounded-task-in-one-clean-worktree
+  sandbox: workspace-write-for-implementation-read-only-for-review
+  external_actions: human-controlled
+  required_evidence: [codex-jsonl, codex-receipt, deterministic-gate-receipts, human-review]

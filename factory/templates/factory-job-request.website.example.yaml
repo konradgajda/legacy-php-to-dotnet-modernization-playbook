@@ -108,11 +108,12 @@ modelRouting:
   cloudEnabled: true
   selectionPolicy:
     mode: cost-optimized
-    preferredModelRef: github-fast-model
+    preferredModelRef: codex-fast-model
     allowedFallbackModelRefs:
       - local-qwen-coder
-      - github-fast-model
-      - github-reasoning-model
+      - codex-fast-model
+      - codex-code-model
+      - codex-reasoning-model
     catalogPath: model-catalog.yaml
     catalogMaxAgeHours: 24
     promotionHandling: verified-active-only
@@ -122,12 +123,12 @@ modelRouting:
     taskOverrides:
       - taskId: inspect-materials
         mode: cost-optimized
-        preferredModelRef: github-fast-model
+        preferredModelRef: codex-fast-model
         maxCostWeightPerInvocation: 2
         reasoningEffort: low
       - taskId: implement-site
         mode: preferred-first
-        preferredModelRef: github-code-model
+        preferredModelRef: codex-code-model
         maxCostWeightPerInvocation: 6
         reasoningEffort: medium
         preferredModelCondition:
@@ -135,7 +136,7 @@ modelRouting:
           onInactive: reoptimize
       - taskId: verify-site
         mode: quality-first
-        preferredModelRef: github-reasoning-model
+        preferredModelRef: codex-reasoning-model
         maxCostWeightPerInvocation: 6
         reasoningEffort: high
 tasks:

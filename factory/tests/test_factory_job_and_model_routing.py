@@ -15,6 +15,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WEBSITE_EXAMPLE = ROOT / "factory/templates/factory-job-request.website.example.yaml"
 CATALOG_EXAMPLE = ROOT / "factory/runtime-profiles/hybrid-wsl-v1/model-catalog.example.yaml"
+PORTABLE_CATALOG_EXAMPLE = ROOT / "factory/runtime-profiles/portable-cloud-v1/model-catalog.example.yaml"
 
 
 def load_module(name: str, path: Path):
@@ -74,9 +75,9 @@ class FactoryJobTests(unittest.TestCase):
                 {
                     "outcome": "succeeded",
                     "modelUsage": {
-                        "modelRef": "github-fast-model",
-                        "provider": "github-copilot",
-                        "adapter": "github-copilot-cli",
+                        "modelRef": "codex-fast-model",
+                        "provider": "openai",
+                        "adapter": "cloud-agent",
                         "catalogId": "private-catalog",
                         "catalogObservedAt": "2030-01-05T08:00:00Z",
                         "promotionRef": None,
@@ -88,10 +89,11 @@ class FactoryJobTests(unittest.TestCase):
             )
 
         self.assertEqual("greenfield-website", state["request"]["jobType"])
-        self.assertEqual("github-fast-model", state["tasks"][0]["modelRequest"]["preferredModelRef"])
-        self.assertEqual("github-code-model", state["tasks"][1]["modelRequest"]["preferredModelRef"])
+        self.assertEqual("codex-fast-model", state["tasks"][0]["modelRequest"]["preferredModelRef"])
+        self.assertEqual("codex-code-model", state["tasks"][1]["modelRequest"]["preferredModelRef"])
         self.assertEqual("model-router", state["tasks"][0]["route"])
-        self.assertEqual(1, state["usage"]["byModel"]["github-fast-model"]["invocations"])
+        self.assertEqual("medium", state["tasks"][1]["modelRequest"]["reasoningEffort"])
+        self.assertEqual(1, state["usage"]["byModel"]["codex-fast-model"]["invocations"])
 
     def test_worker_executes_a_named_gate_for_a_generic_job(self) -> None:
         document = yaml.safe_load(WEBSITE_EXAMPLE.read_text(encoding="utf-8"))
@@ -297,8 +299,8 @@ class ModelRoutingTests(unittest.TestCase):
     def policy(self, mode: str = "cost-optimized") -> dict:
         return {
             "mode": mode,
-            "preferredModelRef": "github-code-model",
-            "allowedFallbackModelRefs": ["github-fast-model"],
+            "preferredModelRef": "codex-code-model",
+            "allowedFallbackModelRefs": ["codex-fast-model"],
             "catalogMaxAgeHours": 72,
             "promotionHandling": "verified-active-only",
             "pricingFallback": "stop",
@@ -325,10 +327,10 @@ class ModelRoutingTests(unittest.TestCase):
             datetime(2030, 1, 7, 6, tzinfo=timezone.utc),
         )
 
-        self.assertEqual("github-code-model", during_promotion["modelRef"])
+        self.assertEqual("codex-code-model", during_promotion["modelRef"])
         self.assertEqual("synthetic-weekend-code-discount", during_promotion["promotionRef"])
         self.assertEqual(1.0, during_promotion["effectiveCostWeight"])
-        self.assertEqual("github-fast-model", after_promotion["modelRef"])
+        self.assertEqual("codex-fast-model", after_promotion["modelRef"])
 
     def test_pinned_mode_honors_the_owner_preference(self) -> None:
         policy = self.policy("pinned")
@@ -341,15 +343,15 @@ class ModelRoutingTests(unittest.TestCase):
             datetime(2030, 1, 7, 6, tzinfo=timezone.utc),
         )
 
-        self.assertEqual("github-code-model", selected["modelRef"])
+        self.assertEqual("codex-code-model", selected["modelRef"])
 
     def test_reasoning_effort_filters_models_and_is_recorded(self) -> None:
         policy = self.policy("quality-first")
         policy.pop("preferredModelCondition")
         policy["allowedFallbackModelRefs"] = [
-            "github-fast-model",
-            "github-code-model",
-            "github-reasoning-model",
+            "codex-fast-model",
+            "codex-code-model",
+            "codex-reasoning-model",
         ]
         policy["reasoningEffort"] = "high"
 
@@ -361,7 +363,7 @@ class ModelRoutingTests(unittest.TestCase):
             datetime(2030, 1, 7, 6, tzinfo=timezone.utc),
         )
 
-        self.assertEqual("github-reasoning-model", selected["modelRef"])
+        self.assertEqual("codex-reasoning-model", selected["modelRef"])
         self.assertEqual("high", selected["reasoningEffort"])
 
     def test_local_model_is_not_eligible_for_implementation(self) -> None:
@@ -401,6 +403,51 @@ class ModelRoutingTests(unittest.TestCase):
                 {"code-generation"},
                 datetime(2030, 1, 9, 12, tzinfo=timezone.utc),
             )
+
+    def test_portable_catalog_contains_only_cloud_agents(self) -> None:
+        catalog = self.router.load_catalog(PORTABLE_CATALOG_EXAMPLE)
+
+        self.assertTrue(catalog["models"])
+        self.assertTrue(all(model["adapter"] == "cloud-agent" for model in catalog["models"]))
+
+
+class CodexAgentTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.agent = load_module(
+            "factory_codex_agent",
+            ROOT / "factory/runtime-profiles/hybrid-wsl-v1/worker/codex_agent.py",
+        )
+
+    def test_command_uses_stdin_workspace_sandbox_and_selected_reasoning(self) -> None:
+        command = self.agent.build_command(
+            "/usr/bin/codex",
+            {"model": "synthetic-model", "reasoningEffort": "high"},
+            Path("/private/worktree"),
+            True,
+        )
+
+        self.assertEqual("-", command[-1])
+        self.assertIn("workspace-write", command)
+        self.assertIn("synthetic-model", command)
+        self.assertIn('model_reasoning_effort="high"', command)
+        self.assertNotIn("CODEX_API_KEY", " ".join(command))
+
+    def test_jsonl_parser_extracts_usage_and_final_message(self) -> None:
+        output = b"\n".join(
+            [
+                b'{"type":"thread.started","thread_id":"synthetic"}',
+                b'{"type":"item.completed","item":{"type":"agent_message","text":"done"}}',
+                b'{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":4,"output_tokens":3,"reasoning_output_tokens":2}}',
+            ]
+        )
+
+        events, usage, final_message = self.agent.parse_events(output)
+
+        self.assertEqual(3, len(events))
+        self.assertEqual(10, usage["inputTokens"])
+        self.assertEqual(2, usage["reasoningOutputTokens"])
+        self.assertEqual("done", final_message)
 
 
 if __name__ == "__main__":

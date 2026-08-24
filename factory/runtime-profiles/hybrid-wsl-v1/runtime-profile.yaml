@@ -3,7 +3,7 @@ schema_version: 1
 profile:
   id: hybrid-wsl-v1
   type: factory-runtime
-  version: 0.3.0
+  version: 0.4.0
   status: pilot
   automation_stage: assisted-factory
 
@@ -12,10 +12,11 @@ topology:
     placement: local-wsl
     responsibilities:
       - validate and admit owner requests
-      - persist run state and audit events
-      - schedule bounded tasks
+      - persist transactional run state, idempotency results, and audit events
+      - schedule leased bounded tasks and recover expired attempts
+      - reserve and settle cloud budget before and after model invocation
       - route approved work between model adapters
-      - present workflow state through n8n
+      - present workflow state and morning reports through n8n
     components:
       - factory-controller
       - n8n-main

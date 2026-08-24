@@ -52,7 +52,8 @@ preferred model and reasoning effort per task.
 - n8n main and queue worker processes backed by PostgreSQL and Redis.
 - An optional GPU-backed Ollama service.
 - A controller that admits only a schema-valid request from a read-only intake mount.
-- Per-run immutable request copy, state, task routing, budgets, retries, and append-only audit events.
+- Per-run immutable request copy, transactional SQLite state and audit events, task leases,
+  idempotent dispatch/results, cloud-budget reservations, retries, recovery, and morning reports.
 - A validated private model catalog and deterministic preferred/cost/quality router with expiring
   promotion windows.
 - A worker CLI that executes only a named gate from a freshly validated request:
@@ -62,8 +63,8 @@ preferred model and reasoning effort per task.
   evaluation passes and the candidate chunk sets are explicitly promoted.
 
 This is Stage 2, not yet Stage 3 overnight autonomy. Agent adapters, worktree lifecycle automation,
-independent review, and morning-report generation must pass a synthetic pilot before unattended
-multi-task execution is enabled.
+independent review, and the complete execution-to-report path must pass a synthetic pilot before
+unattended multi-task execution is enabled.
 
 ## Control Plane Setup
 
@@ -90,10 +91,34 @@ The intake workflow calls `POST http://factory-controller:8080/v1/runs/admit` wi
 {"requestPath":"factory-job.yaml"}
 ```
 
-The path is relative to `FACTORY_INPUT_DIR`; absolute paths and traversal are rejected. Call
-`POST /v1/runs/<run-id>/next` to reserve the next dependency-ready task and
-`POST /v1/runs/<run-id>/tasks/<task-id>/result` to record its bounded result and usage. Do not put
-source code or credentials in n8n execution data.
+The path is relative to `FACTORY_INPUT_DIR`; absolute paths and traversal are rejected. To reserve
+the next dependency-ready task, call `POST /v1/runs/<run-id>/next` with a unique
+`Idempotency-Key` header and:
+
+```json
+{"workerId":"execution-worker-1","leaseSeconds":300,"estimatedCloudAmount":0.25}
+```
+
+Use `estimatedCloudAmount: 0` for a local task. Cloud-routed tasks require a positive reservation;
+dispatch stops before invocation when the remaining budget cannot cover it. The response contains
+an `attemptId`. While the task is active, renew its lease through
+`POST /v1/runs/<run-id>/tasks/<task-id>/heartbeat`, using a new idempotency key for every heartbeat:
+
+```json
+{"workerId":"execution-worker-1","attemptId":"<attempt-id>","leaseSeconds":300}
+```
+
+Submit the same `attemptId` with the bounded result to
+`POST /v1/runs/<run-id>/tasks/<task-id>/result`. That request also requires an idempotency key.
+Retry a network-failed request with the same key; do not reuse a key for a different logical
+operation. An expired attempt cannot submit a result. Polling `next` recovers expired leases,
+releases their cloud reservation, and either retries or fails the task according to its retry limit.
+
+SQLite under `FACTORY_RUNS_DIR` is the transactional source of truth. Existing `state.json` and
+`audit.jsonl` runs are imported on first startup. The controller regenerates those human-readable
+projections and `morning-report.json`/`morning-report.md` after each state transition. Read the
+current report through `GET /v1/runs/<run-id>/morning-report`. Do not put source code or credentials
+in n8n execution data.
 
 ## Optional Local Support Model
 
@@ -191,6 +216,35 @@ Before execution, the worker validates local paths, reloads the named gate from 
 that the target workspace is approved for isolated writes, verifies that the execution directory is
 a clean Git worktree under `execution.allowedWritePaths`, and uses `subprocess` without a shell.
 The receipt records the exact command, exit code, duration, request hash, and output hash.
+
+## Codex Coding Agent
+
+The Codex adapter executes one validated task in the approved clean worktree. It resolves the model
+and reasoning effort from the current private catalog, uses `workspace-write` only for implementation
+or documentation, passes the prompt through stdin, and records Codex JSONL, stderr, the final message,
+token usage, and a hashed receipt. It does not commit, push, merge, deploy, or receive credentials in
+the request.
+
+Authenticate Codex on the execution host first with `codex login`. Keep cached authentication in the
+host keyring or credential store, never in n8n, the request, or a mounted source workspace. For
+approved API-key automation, scope `CODEX_API_KEY` to the Codex invocation rather than exporting it to
+build and test processes.
+
+```bash
+python3 worker/codex_agent.py \
+  /absolute/private/path/factory-job.yaml implement-site \
+  --catalog /absolute/private/path/model-catalog.yaml \
+  --playbook-root /absolute/path/to/playbook \
+  --worktree /absolute/private/path/target/.worktrees/run-id \
+  --receipt-directory /absolute/private/path/run/evidence/codex
+```
+
+Run the declared deterministic gates with `factory_worker.py` after the agent finishes. Agent success
+is not gate success.
+
+For a managed laptop without a local GPU, use the
+[portable cloud profile](../portable-cloud-v1/README.md). It removes the Ollama dependency and makes
+n8n optional while preserving the same request, routing, worktree, and evidence controls.
 
 ## Cloud Agent Cost Boundary
 

@@ -19,9 +19,9 @@ models:
     supportedReasoningEfforts: [low, medium]
     defaultReasoningEffort: low
     notes: Support-only local route; never eligible for architecture or implementation authority.
-  - id: github-fast-model
-    provider: github-copilot
-    adapter: github-copilot-cli
+  - id: codex-fast-model
+    provider: openai
+    adapter: cloud-agent
     model: example-fast-model
     enabled: true
     roles: [context-preparer, implementer, evidence-recorder]
@@ -31,10 +31,10 @@ models:
     contextPolicy: redacted
     supportedReasoningEfforts: [low, medium]
     defaultReasoningEffort: medium
-  - id: github-code-model
-    provider: github-copilot
-    adapter: github-copilot-cli
-    model: example-code-model
+  - id: codex-code-model
+    provider: openai
+    adapter: cloud-agent
+    model: example-balanced-coding-model
     enabled: true
     roles: [implementer, verifier]
     capabilities: [code-generation, code-editing, code-review]
@@ -43,10 +43,10 @@ models:
     contextPolicy: redacted
     supportedReasoningEfforts: [low, medium, high, xhigh]
     defaultReasoningEffort: medium
-  - id: github-reasoning-model
-    provider: github-copilot
-    adapter: github-copilot-cli
-    model: example-reasoning-model
+  - id: codex-reasoning-model
+    provider: openai
+    adapter: cloud-agent
+    model: example-frontier-coding-model
     enabled: true
     roles: [coordinator, architecture-reviewer, implementer, verifier, security-reviewer]
     capabilities: [architecture, planning, code-generation, code-editing, code-review, difficult-diagnosis]
@@ -57,7 +57,7 @@ models:
     defaultReasoningEffort: high
 promotions:
   - id: synthetic-weekend-code-discount
-    modelRefs: [github-code-model]
+    modelRefs: [codex-code-model]
     startsAt: "2030-01-05T00:00:00Z"
     endsAt: "2030-01-07T00:00:00Z"
     costMultiplier: 0.5

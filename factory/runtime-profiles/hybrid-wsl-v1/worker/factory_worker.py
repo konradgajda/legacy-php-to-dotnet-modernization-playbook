@@ -224,8 +224,6 @@ def execute_github_publish(gate: dict[str, Any], worktree: Path) -> dict[str, An
                 branch,
                 "--title",
                 title,
-                "--json",
-                "url",
             ]
             if draft:
                 command.append("--draft")
@@ -235,10 +233,12 @@ def execute_github_publish(gate: dict[str, Any], worktree: Path) -> dict[str, An
                 command.extend(["--body", "Automated factory draft PR."])
             created = subprocess.run(command, cwd=worktree, capture_output=True, text=True, check=False)
             if created.returncode == 0:
-                try:
-                    pr_url = json.loads(created.stdout).get("url")
-                except json.JSONDecodeError:
-                    pr_error = "unable to parse gh pr create output"
+                output_lines = [line.strip() for line in created.stdout.splitlines() if line.strip()]
+                pr_url = next(
+                    (line for line in reversed(output_lines) if line.startswith("https://")), None
+                )
+                if pr_url is None:
+                    pr_error = "unable to parse pull request URL from gh pr create output"
             else:
                 pr_error = (created.stdout + created.stderr).strip()
 

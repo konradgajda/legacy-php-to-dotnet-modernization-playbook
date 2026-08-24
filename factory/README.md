@@ -190,3 +190,7 @@ The pilot [Hybrid WSL Factory Runtime](runtime-profiles/hybrid-wsl-v1/README.md)
 organization-neutral local control plane, isolated execution plane, local/cloud routing, and
 deterministic gate worker. It is intentionally limited to assisted Stage 2 operation until synthetic
 and private pilots demonstrate the Stage 3 unattended exit criteria.
+
+The assisted [Portable Cloud Factory Runtime](runtime-profiles/portable-cloud-v1/README.md) reuses
+the same contracts for rare managed-laptop work without a local GPU or local model. Credentials and
+private run artifacts may use an owner-approved protected D: drive outside the public playbook tree.

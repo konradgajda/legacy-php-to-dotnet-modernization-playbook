@@ -1,0 +1,34 @@
+schemaVersion: 1
+catalog:
+  id: synthetic-portable-cloud-catalog
+  observedAt: "2030-01-05T08:00:00Z"
+  validUntil: "2030-01-08T08:00:00Z"
+  currency: EUR
+  sourceReference: synthetic-owner-verified-provider-view
+models:
+  - id: codex-code-model
+    provider: openai
+    adapter: cloud-agent
+    model: replace-with-account-supported-balanced-coding-model
+    enabled: true
+    roles: [context-preparer, implementer, evidence-recorder]
+    capabilities: [code-generation, code-editing, summarization, classification, log-reduction]
+    qualityTier: 4
+    baseCostWeight: 2
+    contextPolicy: redacted
+    supportedReasoningEfforts: [low, medium, high, xhigh]
+    defaultReasoningEffort: medium
+  - id: codex-reasoning-model
+    provider: openai
+    adapter: cloud-agent
+    model: replace-with-account-supported-frontier-coding-model
+    enabled: true
+    roles: [coordinator, architecture-reviewer, implementer, verifier, security-reviewer]
+    capabilities: [architecture, planning, code-generation, code-editing, code-review, difficult-diagnosis]
+    qualityTier: 5
+    baseCostWeight: 6
+    contextPolicy: redacted
+    supportedReasoningEfforts: [medium, high, xhigh, max]
+    defaultReasoningEffort: high
+promotions: []
+
