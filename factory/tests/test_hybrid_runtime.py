@@ -52,7 +52,7 @@ class ControllerTests(unittest.TestCase):
             self.assertNotIn(str(intake), json.dumps(state))
 
             first = controller.next_task(state)
-            self.assertEqual("implement-orders-read", first["id"])
+            self.assertEqual("discover-orders-contract-data", first["id"])
             self.assertEqual("local-worker", first["route"])
             controller.record_result(
                 state,
@@ -60,24 +60,34 @@ class ControllerTests(unittest.TestCase):
                 {"outcome": "succeeded", "evidenceRefs": ["evidence/build.json"]},
             )
 
-            second = controller.next_task(state)
-            self.assertEqual("verify-orders-read", second["id"])
-            self.assertEqual("cloud-supervisor", second["route"])
-            controller.record_result(
-                state,
-                second["id"],
-                {
-                    "outcome": "succeeded",
-                    "evidenceRefs": ["evidence/review.json"],
-                    "cloudInputTokens": 100,
-                    "cloudOutputTokens": 25,
-                    "cloudAmount": 0.1,
-                },
-            )
+            dispatched = []
+            for expected_id in (
+                "characterize-orders-read",
+                "implement-orders-read",
+                "verify-orders-read",
+                "review-orders-controller",
+            ):
+                task = controller.next_task(state)
+                dispatched.append(task)
+                self.assertEqual(expected_id, task["id"])
+                is_cloud = task["route"] == "cloud-supervisor"
+                controller.record_result(
+                    state,
+                    task["id"],
+                    {
+                        "outcome": "succeeded",
+                        "evidenceRefs": [f"evidence/{task['id']}.json"],
+                        "cloudInputTokens": 100 if is_cloud else 0,
+                        "cloudOutputTokens": 25 if is_cloud else 0,
+                        "cloudAmount": 0.1 if is_cloud else 0,
+                    },
+                )
+            self.assertEqual("cloud-supervisor", dispatched[-2]["route"])
+            self.assertEqual("cloud-supervisor", dispatched[-1]["route"])
             self.assertIsNone(controller.next_task(state))
             self.assertEqual("completed", state["status"])
-            self.assertEqual(1, state["usage"]["localInvocations"])
-            self.assertEqual(1, state["usage"]["cloudInvocations"])
+            self.assertEqual(3, state["usage"]["localInvocations"])
+            self.assertEqual(2, state["usage"]["cloudInvocations"])
 
     def test_admission_rejects_intake_path_traversal(self) -> None:
         controller = load_module(

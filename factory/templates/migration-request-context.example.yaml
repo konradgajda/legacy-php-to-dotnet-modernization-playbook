@@ -8,7 +8,7 @@ request:
   createdAt: "2026-01-15"
   implementationPack:
     id: php-webapi-to-aspnet-core
-    version: 1.4.0
+    version: 1.5.0
     inputFile: /workspace/example-orders/migration-input.json
 
 objective:
@@ -97,7 +97,7 @@ profiles:
     version: 1.0.0
   target:
     id: aspnet-core-ef-v1
-    version: 1.2.0
+    version: 1.3.0
   platformDecision: selected
   platform:
     id: kubernetes-helm-v1
@@ -108,7 +108,7 @@ contextSources:
   - id: target-profile
     type: profile
     location: factory/implementation-packs/php-webapi-to-aspnet-core/profiles/aspnet-core-ef-v1.yaml
-    revision: 1.2.0
+    revision: 1.3.0
     authority: 100
     classification: public
     cloudPolicy: approved
@@ -147,7 +147,7 @@ execution:
   maximumPhase: review-ready
   autonomyLevel: isolated-write
   isolation: worktree
-  maxTasks: 2
+  maxTasks: 5
   maxDurationMinutes: 480
   maxRetriesPerTask: 2
   cloudBudget:
@@ -159,6 +159,7 @@ execution:
     - dotnet test
     - python3 scripts/validate_architecture.py
     - python3 scripts/validate_slice.py
+    - python3 scripts/migration_factory.py
     - python3 scripts/record_evidence.py
     - python3 scripts/run-differential.py
     - python3 scripts/run-performance.py
@@ -207,13 +208,43 @@ modelRouting:
   deterministicToolsFirst: true
 
 tasks:
+  - id: discover-orders-contract-data
+    domainId: order-management
+    capability: Record versioned legacy contracts and generate the quarantined database-first discovery snapshot.
+    kind: discover
+    risk: medium
+    maximumPhase: discovery
+    dependsOn: []
+    fileScope:
+      - migration/slices/orders-read
+      - migration/harnesses/orders-read
+    doneWhen:
+      - Swagger, OpenAPI, and controller-derived sources are recorded as runtime-confirmed hypotheses.
+      - The database-first discovery receipt hashes the provider, command, selected objects, and quarantined output.
+      - No discovery ORM type is referenced by a target project.
+  - id: characterize-orders-read
+    domainId: order-management
+    capability: Establish the executable legacy contract for happy, unhappy, boundary, identity, and dependency-failure paths.
+    kind: characterize
+    risk: medium
+    maximumPhase: test-design
+    dependsOn:
+      - discover-orders-contract-data
+    fileScope:
+      - migration/slices/orders-read
+      - migration/harnesses/orders-read
+    doneWhen:
+      - HTTP and database-before/after observations are persisted from the immutable T0 fixture.
+      - The known-bad command proves that the comparator detects a deliberate mismatch.
+      - Accepted cases remain immutable cumulative regression assets.
   - id: implement-orders-read
     domainId: order-management
     capability: Implement the reviewed order-reading vertical slice.
     kind: implement
     risk: medium
     maximumPhase: implementation
-    dependsOn: []
+    dependsOn:
+      - characterize-orders-read
     fileScope:
       - src/Example.Contracts
       - src/Example.Application
@@ -239,6 +270,22 @@ tasks:
     doneWhen:
       - Required gates and evidence hashes verify.
       - The morning report identifies completed work, failures, cost, and owner decisions.
+  - id: review-orders-controller
+    domainId: order-management
+    capability: Review the completed controller or capability for justified reuse and rerun cumulative regression.
+    kind: verify
+    risk: medium
+    maximumPhase: review-ready
+    dependsOn:
+      - verify-orders-read
+    fileScope:
+      - migration/capability-reviews/orders-controller
+      - src
+      - tests
+    doneWhen:
+      - Composition, polymorphism, inheritance, and shared abstractions are applied only where behavior justifies them.
+      - Every affected accepted endpoint regression passes.
+      - A capabilityReview receipt covers all declared slices.
 
 qualityGates:
   - id: build
@@ -271,6 +318,12 @@ qualityGates:
     command: [python3, scripts/run-differential.py, orders-read]
     acceptanceCriteria:
       - Unapproved mismatch count is zero.
+  - id: capability-review
+    required: true
+    execution: local-command
+    command: [python3, scripts/migration_factory.py, capability-review, migration/input.json, --id, orders-controller]
+    acceptanceCriteria:
+      - Every declared slice is complete and cumulative regression passes after controller-level refactoring.
   - id: security
     required: true
     execution: external-handoff

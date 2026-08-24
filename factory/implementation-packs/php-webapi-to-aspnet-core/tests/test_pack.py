@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 PACK_ROOT = Path(__file__).resolve().parents[1]
@@ -81,6 +82,187 @@ class FactoryControlTests(unittest.TestCase):
             del document["requestContext"]
             with self.assertRaises(factory.InputError):
                 factory.validate_input(document, check_paths=False)
+
+    def test_write_enabled_input_requires_database_reset_command(self) -> None:
+        factory = load_script("migration_factory")
+        document = json.loads(
+            (PACK_ROOT / "templates/migration-input.example.json").read_text(encoding="utf-8")
+        )
+        del document["databases"][0]["resetCommand"]
+        with self.assertRaises(factory.InputError):
+            factory.validate_input(document, check_paths=False)
+
+    def test_discovery_orm_output_must_remain_outside_target_repository(self) -> None:
+        factory = load_script("migration_factory")
+        document = json.loads(
+            (PACK_ROOT / "templates/migration-input.example.json").read_text(encoding="utf-8")
+        )
+        document["targetRepository"] = "/private/target"
+        document["persistenceDiscovery"]["outputDirectory"] = "/private/target/Discovery"
+        with self.assertRaises(factory.InputError):
+            factory.validate_input(document, check_paths=False)
+
+    def test_database_first_stage_hashes_contract_and_quarantined_output(self) -> None:
+        factory = load_script("migration_factory")
+        document = json.loads(
+            (PACK_ROOT / "templates/migration-input.example.json").read_text(encoding="utf-8")
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            legacy = root / "legacy"
+            target = root / "target"
+            harnesses = root / "harnesses"
+            discovery = root / "analysis/discovery"
+            for path in (legacy, target, harnesses):
+                path.mkdir(parents=True)
+            slice_directory = target / "migration/slices/orders-read"
+            slice_directory.mkdir(parents=True)
+            contract = root / "openapi.json"
+            contract.write_text("{}\n", encoding="utf-8")
+            compose = root / "compose.yaml"
+            compose.write_text("services: {}\n", encoding="utf-8")
+            fixture = root / "fixtures.json"
+            fixture.write_text("{}\n", encoding="utf-8")
+            request = root / "request.yaml"
+            request.write_text(
+                "schemaVersion: 1\nrequest:\n  id: example-orders-overnight\n"
+                "execution:\n  maximumPhase: review-ready\n",
+                encoding="utf-8",
+            )
+            document["legacyRepository"] = str(legacy)
+            document["targetRepository"] = str(target)
+            document["requestContext"]["path"] = str(request)
+            document["legacyContracts"][0]["path"] = str(contract)
+            document["databases"][0]["composeFile"] = str(compose)
+            document["linqPad"]["harnessDirectory"] = str(harnesses)
+            document["inputData"][0]["location"] = str(fixture)
+            document["persistenceDiscovery"]["outputDirectory"] = str(discovery)
+            generated = discovery / "GeneratedModel.cs"
+            document["persistenceDiscovery"]["scaffoldCommand"] = [
+                sys.executable,
+                "-c",
+                f"from pathlib import Path; p=Path({str(generated)!r}); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('generated')",
+            ]
+            parity_result = {
+                "schemaVersion": 1,
+                "stage": "parity",
+                "caseCount": 2,
+                "exactMatches": 2,
+                "approvedDeltas": 0,
+                "unapprovedHttpMismatches": 0,
+                "unapprovedDatabaseMismatches": 0,
+                "unapprovedSideEffectMismatches": 0,
+                "fixtureRestoreFailures": 0,
+            }
+            document["linqPad"]["parityCommand"] = [
+                sys.executable,
+                "-c",
+                "import json,os; from pathlib import Path; "
+                f"Path(os.environ['FACTORY_STAGE_RESULT_PATH']).write_text(json.dumps({parity_result!r}))",
+            ]
+            input_path = root / "migration-input.json"
+            input_path.write_text(json.dumps(document), encoding="utf-8")
+
+            factory.run_workflow_stage(input_path, "orders-read", "persistence-discovery")
+            factory.run_workflow_stage(input_path, "orders-read", "parity")
+
+            receipt = json.loads(
+                (slice_directory / "evidence/receipts/persistenceDiscovery.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(0, receipt["exitCode"])
+            self.assertIn("legacyContract:legacy-openapi", receipt["inputArtifacts"])
+            self.assertIn(
+                "GeneratedModel.cs",
+                receipt["outputArtifacts"]["persistenceDiscovery"]["files"],
+            )
+            parity_receipt = json.loads(
+                (slice_directory / "evidence/receipts/parity.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(2, parity_receipt["parsedResult"]["exactMatches"])
+
+    def test_capability_review_validates_all_slices_before_cumulative_command(self) -> None:
+        factory = load_script("migration_factory")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            target = root / "target"
+            (target / "migration/slices/orders-read").mkdir(parents=True)
+            document = {
+                "targetRepository": str(target),
+                "capabilityReviews": [
+                    {
+                        "id": "orders-controller",
+                        "unit": "controller",
+                        "sliceIds": ["orders-read"],
+                        "command": [sys.executable, "-c", "print('cumulative-ok')"],
+                    }
+                ],
+            }
+            input_path = root / "migration-input.json"
+            input_path.write_text(json.dumps(document), encoding="utf-8")
+            completed = subprocess.CompletedProcess([], 0, stdout=b"ok\n", stderr=b"")
+
+            with (
+                patch.object(factory, "validate_input"),
+                patch.object(factory.subprocess, "run", side_effect=[completed, completed]),
+                patch.object(
+                    factory,
+                    "git_state",
+                    return_value={"revision": "synthetic", "dirty": False},
+                ),
+            ):
+                factory.run_capability_review(input_path, "orders-controller")
+
+            receipt = json.loads(
+                (
+                    target
+                    / "migration/capability-reviews/orders-controller/capabilityReview.json"
+                ).read_text(encoding="utf-8")
+            )
+            self.assertEqual(["orders-read"], receipt["sliceIds"])
+            self.assertEqual(0, receipt["exitCode"])
+
+    def test_parity_stage_rejects_any_unapproved_state_or_side_effect_mismatch(self) -> None:
+        factory = load_script("migration_factory")
+        result = {
+            "schemaVersion": 1,
+            "stage": "parity",
+            "caseCount": 10,
+            "exactMatches": 9,
+            "approvedDeltas": 1,
+            "unapprovedHttpMismatches": 0,
+            "unapprovedDatabaseMismatches": 1,
+            "unapprovedSideEffectMismatches": 0,
+            "fixtureRestoreFailures": 0,
+        }
+
+        with self.assertRaises(factory.InputError):
+            factory.validate_stage_result("parity", result)
+
+    def test_write_scenario_requires_explicit_t0_t1_and_cleanup_assertions(self) -> None:
+        validator = load_script("validate_slice")
+        catalog = json.loads(
+            (PACK_ROOT / "templates/scenario-catalog.json").read_text(encoding="utf-8")
+        )
+        catalog["endpoint"] = {"method": "PATCH", "route": "/orders/{id}"}
+        for case in catalog["cases"]:
+            case["stateTransition"].update(
+                {
+                    "expectation": "unchanged",
+                    "baselineRef": "t0",
+                    "legacyResultRef": "legacy-t1",
+                    "targetResultRef": "target-t1",
+                    "resetRequired": True,
+                }
+            )
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "scenarios.json"
+            path.write_text(json.dumps(catalog), encoding="utf-8")
+            errors: list[str] = []
+            validator.validate_scenarios(path, errors, complete=True)
+
+        self.assertTrue(any("explicit write-state assertions" in error for error in errors))
 
     def test_bootstrap_control_copy_detects_same_version_drift(self) -> None:
         factory = load_script("migration_factory")
@@ -338,7 +520,7 @@ class EvidenceReceiptTests(unittest.TestCase):
                     {
                         "architecture": {
                             "selectedProfile": "aspnet-core-ef-v1",
-                            "selectedProfileVersion": "1.2.0",
+                            "selectedProfileVersion": "1.3.0",
                         }
                     }
                 ),

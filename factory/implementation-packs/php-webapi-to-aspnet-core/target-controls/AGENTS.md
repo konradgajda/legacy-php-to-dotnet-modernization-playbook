@@ -13,6 +13,10 @@ Before generating target implementation code, require a reviewed migration slice
 - Sanitized deterministic fixtures.
 - Commands for running the legacy and target checks.
 - A controlled known-bad result that the harness demonstrably rejects.
+- Versioned Swagger/OpenAPI/controller-derived contract sources whose differences from runtime
+  behavior are classified.
+- A hashed database-first discovery snapshot kept outside target projects, with provider, version,
+  selected objects, and exact scaffold command recorded.
 - Recorded parity decisions for every known legacy quirk.
 - Compared architecture options and an accepted fit/adapt/reject decision.
 - A reviewed LLD, implementation plan, observability plan, and every staged capability decision.
@@ -46,6 +50,9 @@ factory such as `Customer.FromDto(dto)`.
 
 Add a reproducing test before fixing a discovered mismatch. Keep changes slice-sized and do
 not mix generated EF output, behavioral changes, and unrelated cleanup.
+Never copy the discovery ORM snapshot into the target. After design approval, regenerate the
+reviewed object set into `Infrastructure.Persistence/Generated` and keep it behind purpose-specific
+Application ports.
 
 Use the validated migration request context, its linked `migration-input.json`, and the
 `php-dotnet-migration` skill for agent-executed work after the human-governed design and safety
@@ -56,6 +63,11 @@ specifications and permanent regression assets: cover happy and unhappy behavior
 comparator self-test, persist JSON evidence, compare source/result database state, and restore
 write fixtures in `finally`. Run relevant harness cases throughout implementation, not only at the
 end.
+
+When all declared endpoint slices for a controller or capability are complete, run the Factory
+`capability-review` gate. Apply composition, polymorphism, inheritance, or shared abstractions only
+when the reviewed behavior and dependency graph justify them; prefer composition over speculative
+inheritance. Rerun every affected accepted endpoint suite after each consolidation step.
 
 Create and update the endpoint specification, LLD, ADRs, evidence manifest, factory metrics,
 quality budget, `lessons.md`, and `learning-records.json` as the slice evolves. Produce promotion

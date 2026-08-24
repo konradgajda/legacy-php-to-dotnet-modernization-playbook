@@ -1,5 +1,6 @@
 <Query Kind="Program">
   <Namespace>System.Net.Http</Namespace>
+  <Namespace>System.Text.Json</Namespace>
   <Namespace>System.Threading.Tasks</Namespace>
 </Query>
 
@@ -26,6 +27,23 @@ async Task Main()
 
 		CompareHttp(legacyHttp, targetHttp);
 		CompareDatabaseState(legacyState, targetState);
+
+		var resultPath = Environment.GetEnvironmentVariable("FACTORY_STAGE_RESULT_PATH")
+			?? throw new InvalidOperationException("Missing FACTORY_STAGE_RESULT_PATH");
+		var summary = new
+		{
+			schemaVersion = 1,
+			stage = "parity",
+			caseCount = 1,
+			exactMatches = 1,
+			approvedDeltas = 0,
+			unapprovedHttpMismatches = 0,
+			unapprovedDatabaseMismatches = 0,
+			unapprovedSideEffectMismatches = 0,
+			fixtureRestoreFailures = 0
+		};
+		Directory.CreateDirectory(Path.GetDirectoryName(resultPath)!);
+		await File.WriteAllTextAsync(resultPath, JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
 	}
 	finally
 	{

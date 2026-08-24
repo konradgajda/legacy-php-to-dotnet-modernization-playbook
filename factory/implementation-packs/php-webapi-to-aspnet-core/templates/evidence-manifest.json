@@ -35,6 +35,8 @@
     "quality": "python3 scripts/validate_slice.py migration/slices/TODO_REQUIRED --phase complete"
   },
   "receipts": {
+    "persistenceDiscovery": "evidence/receipts/persistenceDiscovery.json",
+    "legacyCharacterization": "evidence/receipts/legacyCharacterization.json",
     "knownBad": "evidence/receipts/knownBad.json",
     "targetTests": "evidence/receipts/targetTests.json",
     "architecture": "evidence/receipts/architecture.json",

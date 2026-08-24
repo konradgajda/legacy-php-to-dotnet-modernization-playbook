@@ -11,6 +11,12 @@ implementation pack cannot safely infer:
 - Absolute legacy and target repository paths.
 - Local API URLs and start commands.
 - Local Docker Compose database definitions.
+- Versioned Swagger/OpenAPI/controller-derived contract artifacts, always marked as hypotheses
+  requiring runtime confirmation.
+- The pinned database-first provider, exact discovery scaffold command, selected objects, and an
+  analysis output directory outside target projects.
+- Exact LINQPad characterization, known-bad, and parity commands.
+- Controller/capability review groups and their cumulative regression commands.
 - Environment-variable prefixes for credentials; never credential values.
 - Sanitized IDs, payloads, files, and expected business examples.
 - Approval for deliberate contract changes or destructive operations.
@@ -26,7 +32,13 @@ python3 "$PACK/scripts/migration_factory.py" validate /absolute/path/to/migratio
 python3 "$PACK/scripts/migration_factory.py" bootstrap /absolute/path/to/migration-input.json
 python3 "$PACK/scripts/migration_factory.py" new-slice /absolute/path/to/migration-input.json \
 	--id locations-read --method GET --route /locations --capability "Read locations"
-# Complete legacy analysis, baseline, architecture options, plans, and review first.
+python3 "$PACK/scripts/migration_factory.py" run-stage /absolute/path/to/migration-input.json \
+  --slice locations-read --stage persistence-discovery
+python3 "$PACK/scripts/migration_factory.py" run-stage /absolute/path/to/migration-input.json \
+  --slice locations-read --stage legacy-characterization
+python3 "$PACK/scripts/migration_factory.py" run-stage /absolute/path/to/migration-input.json \
+  --slice locations-read --stage known-bad
+# Complete architecture options, plans, and review.
 python3 "$PACK/scripts/validate_slice.py" migration/slices/locations-read --phase design
 python3 "$PACK/scripts/migration_factory.py" scaffold-target /absolute/path/to/migration-input.json --slice locations-read
 ```

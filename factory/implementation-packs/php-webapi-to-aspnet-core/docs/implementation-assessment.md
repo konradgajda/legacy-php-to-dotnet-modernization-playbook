@@ -36,6 +36,10 @@ organization-specific platform engineering.
 - Target architecture follows observed legacy behavior and a reviewed `fit`, `adapt`, or `reject` decision.
 - Target code is blocked until the legacy baseline and controlled known-bad detection establish testability.
 - HTTP behavior and database side effects are compared from deterministic, restored fixtures.
+- Versioned Swagger/OpenAPI/controller-derived contracts are explicit hypotheses, and database-first
+  discovery output is hashed and quarantined from target projects before approved EF regeneration.
+- Owner-declared characterization, known-bad, persistence-discovery, and parity commands now produce
+  Factory receipts; controller/capability review refuses to run until every declared slice completes.
 - Intentional omissions are governed deferred capabilities rather than hidden gaps.
 - Structured diagnostics, alert ownership, redaction, and time-bounded verbosity are designed before implementation.
 - Lessons must change a reusable control or record an explicit decision to become complete.
@@ -52,7 +56,9 @@ organization-specific platform engineering.
 
 1. Pilot one synthetic read slice and one write/concurrency slice through every factory gate in CI.
 2. Strengthen semantic architecture validation where regex checks can miss aliases or unconventional source layout.
-3. Parse test, coverage, parity, and analyzer outputs into quality summaries instead of retaining editable summary fields.
+3. Parse test, coverage, parity, and analyzer outputs into quality summaries instead of retaining the
+   remaining editable summary fields; stage receipts now prevent an unsupported success claim but do
+   not yet understand every tool-specific report format.
 4. Keep schemas, templates, profiles, and validators synchronized through focused pack-level tests.
 5. Reduce Bash and LINQPad portability constraints only when another execution environment is actually required.
 

@@ -8,6 +8,8 @@
 - Source revision: TODO_REQUIRED
 - Target revision/branch: TODO_REQUIRED
 - Source profile/version: TODO_REQUIRED
+- Legacy contract artifact IDs/revisions: TODO_REQUIRED
+- Database-first discovery receipt/output: TODO_REQUIRED
 - Target profile/version: TODO_REQUIRED
 - Platform decision/profile/version: TODO_REQUIRED (`not-selected`, `external-handoff`, or selected profile)
 - Risk: TODO_REQUIRED (low / medium / high)
@@ -50,6 +52,9 @@
 - Approved for implementation by/date: TODO_REQUIRED
 
 No target project or implementation code is generated before this gate passes.
+Discovery-only ORM output may exist before this gate solely in the authorized analysis directory;
+it must not be referenced or copied into target projects. The approved EF model is regenerated into
+`Infrastructure.Persistence/Generated` after this gate.
 
 ## Deferred Capabilities
 

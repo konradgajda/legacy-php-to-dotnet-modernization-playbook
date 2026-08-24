@@ -449,6 +449,14 @@ class CodexAgentTests(unittest.TestCase):
         self.assertEqual(2, usage["reasoningOutputTokens"])
         self.assertEqual("done", final_message)
 
+    def test_file_scope_rejects_agent_changes_outside_declared_directories(self) -> None:
+        violations = self.agent.outside_file_scope(
+            ["src/Orders.cs", "tests/OrdersTests.cs", "secrets.env"],
+            ["src", "tests/*.cs"],
+        )
+
+        self.assertEqual(["secrets.env"], violations)
+
 
 if __name__ == "__main__":
     unittest.main()

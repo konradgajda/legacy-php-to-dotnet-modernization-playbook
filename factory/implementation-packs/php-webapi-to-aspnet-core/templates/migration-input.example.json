@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "migrationId": "example-api",
   "solutionName": "Example",
   "targetFramework": "net10.0",
@@ -11,6 +11,15 @@
   },
   "legacyRepository": "/absolute/path/to/legacy-php",
   "targetRepository": "/absolute/path/to/new-dotnet-api",
+  "legacyContracts": [
+    {
+      "id": "legacy-openapi",
+      "kind": "openapi",
+      "path": "/absolute/path/to/legacy/openapi.json",
+      "revision": "sha256-or-reviewed-revision",
+      "authority": "hypothesis-requiring-runtime-confirmation"
+    }
+  ],
   "legacyApi": {
     "baseUrl": "http://127.0.0.1:8080",
     "startCommand": ["docker", "compose", "up", "-d", "legacy-api"],
@@ -30,11 +39,31 @@
       "resetCommand": ["docker", "compose", "exec", "-T", "mysql-legacy", "sh", "-c", "<project-specific reset command>"]
     }
   ],
+  "persistenceDiscovery": {
+    "mode": "database-first",
+    "databaseId": "legacy-mysql",
+    "provider": "Pomelo.EntityFrameworkCore.MySql",
+    "providerVersion": "reviewed-pinned-version",
+    "scaffoldCommand": ["dotnet", "ef", "dbcontext", "scaffold", "Name=LegacyMySql", "Pomelo.EntityFrameworkCore.MySql", "--context-dir", "Discovery", "--output-dir", "Discovery/Generated", "--no-onconfiguring"],
+    "outputDirectory": "/absolute/path/to/authorized-analysis/persistence-discovery",
+    "includedObjects": ["orders", "order_lines"]
+  },
   "linqPad": {
     "harnessDirectory": "/absolute/path/to/linqpad-harnesses",
     "sharedKit": "_ParityHarnessKit.linq",
-    "runnerCommand": []
+    "runnerCommand": ["lprun"],
+    "characterizationCommand": ["lprun", "/absolute/path/to/linqpad-harnesses/orders-characterization.linq"],
+    "knownBadCommand": ["lprun", "/absolute/path/to/linqpad-harnesses/orders-known-bad.linq"],
+    "parityCommand": ["lprun", "/absolute/path/to/linqpad-harnesses/orders-parity.linq"]
   },
+  "capabilityReviews": [
+    {
+      "id": "orders-controller",
+      "unit": "controller",
+      "sliceIds": ["orders-read"],
+      "command": ["dotnet", "test", "--configuration", "Release"]
+    }
+  ],
   "inputData": [
     {
       "id": "sanitized-fixtures",

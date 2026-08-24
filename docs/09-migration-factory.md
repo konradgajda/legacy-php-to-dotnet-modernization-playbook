@@ -39,6 +39,13 @@ flowchart LR
 | Design and Prove Tests | Approved slice specification and risk model | Reusable harness, sanitized fixtures, legacy baseline, negative harness check, test commands | Test strategy reviewed and able to detect a known-bad result |
 | Generate and Implement | Approved slice specification and reviewed test assets | Scaffolded and handwritten target code in reviewable Git increments | Build, tests, diff, and review pass |
 | Verify | Old/new systems and sanitized corpus | Unit, integration, contract, differential, and operational evidence | Zero unexplained mismatches |
+
+For executable legacy systems, Factory treats versioned Swagger/OpenAPI, controllers, and
+database-first models as discovery inputs rather than final truth. The runnable legacy deployment
+and controlled database state establish behavior. Discovery ORM output stays outside target
+projects; the approved target persistence model is regenerated after design review. When related
+slices complete a controller or capability, a cumulative review gate validates every slice before
+solution-wide refactoring and regression evidence can be accepted.
 | Transition | Deployment and routing controls | Shadow, canary, cutover, rollback evidence | Soak criteria met |
 | Learn and Improve | Metrics, defects, review notes | Updated rules, templates, automation, and lessons | Factory assets versioned |
 

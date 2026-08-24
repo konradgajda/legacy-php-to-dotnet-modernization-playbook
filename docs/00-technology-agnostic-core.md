@@ -86,6 +86,12 @@ For each endpoint, screen, job, event flow, or feature:
 3. Run the harness against the legacy capability to establish a characterized baseline. Separate observed behavior from the intended contract; explicitly preserve, correct, or approve each known quirk.
 4. Demonstrate that the harness rejects a controlled known-bad result, mutation, fixture, or fault. A test that has only been observed passing is not yet trusted to detect regression.
 5. Record the commands, environment assumptions, fixture version, expected evidence, and limitations. Review this test strategy before target implementation begins.
+
+When a source profile uses database-first discovery, keep its generated schema/ORM snapshot in the
+analysis boundary. Version documentation, source-derived contracts, and generated metadata as
+hypotheses; confirm or correct them against the runnable source system. Only after design approval
+may a target profile regenerate persistence adapters inside target code. Never derive public
+contracts or domain boundaries automatically from generated persistence types.
 6. Run the same contract-level checks against the target as it is implemented. Add a reproducing test before fixing each newly discovered defect.
 
 If meaningful pre-implementation testing is not feasible, record a fit-gap with compensating controls and explicit risk acceptance. Do not silently defer all verification until after coding.

@@ -18,6 +18,14 @@
       "databaseBefore": [],
       "databaseAfter": [],
       "cleanup": [],
+      "stateTransition": {
+        "expectation": "TODO_REQUIRED",
+        "baselineRef": "TODO_REQUIRED",
+        "legacyResultRef": "TODO_REQUIRED",
+        "targetResultRef": "TODO_REQUIRED",
+        "resetRequired": false,
+        "sideEffects": []
+      },
       "parityDecision": "match"
     },
     {
@@ -32,6 +40,14 @@
       "databaseBefore": [],
       "databaseAfter": [],
       "cleanup": [],
+      "stateTransition": {
+        "expectation": "TODO_REQUIRED",
+        "baselineRef": "TODO_REQUIRED",
+        "legacyResultRef": "TODO_REQUIRED",
+        "targetResultRef": "TODO_REQUIRED",
+        "resetRequired": false,
+        "sideEffects": []
+      },
       "parityDecision": "match"
     },
     {
@@ -54,6 +70,14 @@
       "databaseBefore": [],
       "databaseAfter": [],
       "cleanup": [],
+      "stateTransition": {
+        "expectation": "TODO_REQUIRED",
+        "baselineRef": "TODO_REQUIRED",
+        "legacyResultRef": "TODO_REQUIRED",
+        "targetResultRef": "TODO_REQUIRED",
+        "resetRequired": false,
+        "sideEffects": []
+      },
       "parityDecision": "match"
     }
   ]

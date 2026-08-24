@@ -201,6 +201,13 @@ OpenAI remains the current-source route because its Responses API call uses web 
 
 ## Execution Plane Gate
 
+For the PHP Web API to ASP.NET Core pack, dispatch discovery and characterization before target
+implementation. The reviewed input declares versioned legacy contract artifacts, a quarantined
+database-first scaffold command, LINQPad characterization/known-bad/parity commands, and cumulative
+controller/capability review groups. Execute them through `migration_factory.py run-stage`; do not
+replace their receipts with model claims or hand-edited booleans. A discovery ORM snapshot remains
+outside target projects, and the approved target EF model is regenerated after the design gate.
+
 Run the worker CLI inside the isolated WSL distribution. It uses that distribution's .NET, Docker,
 and repository paths:
 

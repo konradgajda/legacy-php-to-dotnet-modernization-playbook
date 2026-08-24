@@ -6,7 +6,7 @@
 - Request context ID/revision: TODO_REQUIRED
 - Endpoint(s): TODO_REQUIRED
 - Source implementation path(s): TODO_REQUIRED
-- Target profile/version: `aspnet-core-ef-v1` / `1.2.0`
+- Target profile/version: `aspnet-core-ef-v1` / `1.3.0`
 - Platform decision/profile/version: TODO_REQUIRED (`not-selected`, `external-handoff`, or selected profile)
 - Related ADRs: TODO_REQUIRED or `None`
 
@@ -53,6 +53,8 @@ sequenceDiagram
 ## Data And Consistency
 
 - Tables/views/triggers/defaults: TODO_REQUIRED
+- Discovery ORM receipt and proof that its output is outside target projects: TODO_REQUIRED
+- Approved target EF regeneration command/output boundary: TODO_REQUIRED
 - Query shape and expected indexes: TODO_REQUIRED
 - Transaction boundary: TODO_REQUIRED
 - Concurrency/race handling: TODO_REQUIRED

@@ -5,11 +5,13 @@ import argparse
 import difflib
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -78,13 +80,15 @@ def validate_command(label: str, value: Any, required: bool = False) -> None:
         return
     if not isinstance(value, list) or not value or not all(isinstance(part, str) and part for part in value):
         raise InputError(f"'{label}' must be a non-empty string array.")
+    if any(re.search(r"(?:password|passwd|pwd|token|secret|api[-_]?key)=", part, re.IGNORECASE) for part in value):
+        raise InputError(f"'{label}' must reference credentials through environment variables, not command arguments.")
 
 
 def validate_input(data: dict[str, Any], check_paths: bool = True) -> None:
     reject_embedded_secrets(data)
 
-    if data.get("schemaVersion") != 2:
-        raise InputError("'schemaVersion' must be 2.")
+    if data.get("schemaVersion") != 3:
+        raise InputError("'schemaVersion' must be 3.")
 
     migration_id = require_string(data, "migrationId")
     if not re.fullmatch(r"[a-z][a-z0-9-]+", migration_id):
@@ -136,6 +140,33 @@ def validate_input(data: dict[str, Any], check_paths: bool = True) -> None:
     if check_paths and not target_repository.exists() and not target_repository.parent.is_dir():
         raise InputError(f"Target repository parent does not exist: {target_repository.parent}")
 
+    contracts = data.get("legacyContracts")
+    if not isinstance(contracts, list) or not contracts:
+        raise InputError("'legacyContracts' must contain at least one versioned contract source.")
+    contract_ids: list[str] = []
+    for index, contract in enumerate(contracts):
+        if not isinstance(contract, dict):
+            raise InputError(f"'legacyContracts[{index}]' must be an object.")
+        contract_ids.append(require_string(contract, "id"))
+        if contract.get("kind") not in {"openapi", "swagger", "controller-derived", "consumer-contract"}:
+            raise InputError(f"'legacyContracts[{index}].kind' is invalid.")
+        contract_path = Path(require_string(contract, "path")).expanduser()
+        if not contract_path.is_absolute():
+            raise InputError(f"'legacyContracts[{index}].path' must be absolute.")
+        if contract_path.resolve() == target_repository.resolve() or target_repository.resolve() in contract_path.resolve().parents:
+            raise InputError(
+                f"'legacyContracts[{index}].path' must remain outside the target repository."
+            )
+        if check_paths and not contract_path.is_file():
+            raise InputError(f"Legacy contract does not exist: {contract_path}")
+        require_string(contract, "revision")
+        if contract.get("authority") != "hypothesis-requiring-runtime-confirmation":
+            raise InputError(
+                f"'legacyContracts[{index}].authority' must require runtime confirmation."
+            )
+    if len(contract_ids) != len(set(contract_ids)):
+        raise InputError("Legacy contract IDs must be unique.")
+
     safety = data.get("safety")
     if not isinstance(safety, dict) or safety.get("localOnly") is not True:
         raise InputError("'safety.localOnly' must be true.")
@@ -169,7 +200,33 @@ def validate_input(data: dict[str, Any], check_paths: bool = True) -> None:
         prefixes = database.get("environmentVariablePrefixes")
         if not isinstance(prefixes, list) or not all(isinstance(item, str) and item for item in prefixes):
             raise InputError(f"'databases[{index}].environmentVariablePrefixes' must be a string array.")
-        validate_command(f"databases[{index}].resetCommand", database.get("resetCommand"))
+        validate_command(
+            f"databases[{index}].resetCommand",
+            database.get("resetCommand"),
+            required=safety.get("allowDatabaseWrites") is True,
+        )
+
+    persistence = data.get("persistenceDiscovery")
+    if not isinstance(persistence, dict) or persistence.get("mode") != "database-first":
+        raise InputError("'persistenceDiscovery.mode' must be database-first.")
+    database_id = require_string(persistence, "databaseId")
+    if database_id not in {item["id"] for item in databases}:
+        raise InputError("'persistenceDiscovery.databaseId' must reference a declared database.")
+    require_string(persistence, "provider")
+    require_string(persistence, "providerVersion")
+    validate_command("persistenceDiscovery.scaffoldCommand", persistence.get("scaffoldCommand"), required=True)
+    discovery_output = Path(require_string(persistence, "outputDirectory")).expanduser()
+    if not discovery_output.is_absolute():
+        raise InputError("'persistenceDiscovery.outputDirectory' must be absolute.")
+    if discovery_output.resolve() == target_repository.resolve() or target_repository.resolve() in discovery_output.resolve().parents:
+        raise InputError(
+            "'persistenceDiscovery.outputDirectory' must remain outside the target repository."
+        )
+    included_objects = persistence.get("includedObjects")
+    if not isinstance(included_objects, list) or not included_objects or not all(
+        isinstance(item, str) and item for item in included_objects
+    ):
+        raise InputError("'persistenceDiscovery.includedObjects' must be a non-empty string array.")
 
     linqpad = data.get("linqPad")
     if not isinstance(linqpad, dict):
@@ -179,7 +236,27 @@ def validate_input(data: dict[str, Any], check_paths: bool = True) -> None:
         raise InputError("'linqPad.harnessDirectory' must be absolute.")
     if check_paths and not harness_directory.is_dir():
         raise InputError(f"LINQPad harness directory does not exist: {harness_directory}")
-    validate_command("linqPad.runnerCommand", linqpad.get("runnerCommand"))
+    for name in ("runnerCommand", "characterizationCommand", "knownBadCommand", "parityCommand"):
+        validate_command(f"linqPad.{name}", linqpad.get(name), required=True)
+
+    reviews = data.get("capabilityReviews")
+    if not isinstance(reviews, list) or not reviews:
+        raise InputError("'capabilityReviews' must contain at least one controller or capability review.")
+    review_ids: list[str] = []
+    for index, review in enumerate(reviews):
+        if not isinstance(review, dict):
+            raise InputError(f"'capabilityReviews[{index}]' must be an object.")
+        review_ids.append(require_string(review, "id"))
+        if review.get("unit") not in {"controller", "capability"}:
+            raise InputError(f"'capabilityReviews[{index}].unit' is invalid.")
+        slice_ids = review.get("sliceIds")
+        if not isinstance(slice_ids, list) or not slice_ids or not all(
+            isinstance(item, str) and re.fullmatch(r"[a-z][a-z0-9-]+", item) for item in slice_ids
+        ):
+            raise InputError(f"'capabilityReviews[{index}].sliceIds' must contain valid slice IDs.")
+        validate_command(f"capabilityReviews[{index}].command", review.get("command"), required=True)
+    if len(review_ids) != len(set(review_ids)):
+        raise InputError("Capability review IDs must be unique.")
 
     for item in data.get("inputData", []):
         if not isinstance(item, dict):
@@ -207,6 +284,266 @@ def load_target_profile(profile_id: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise InputError(f"Selected target profile must be a mapping: {profile_id}")
     return value
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def hash_tree(root: Path) -> dict[str, str]:
+    if not root.is_dir():
+        return {}
+    return {
+        path.relative_to(root).as_posix(): sha256_file(path)
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+def canonical_receipt_hash(receipt: dict[str, Any]) -> str:
+    unsigned = {key: value for key, value in receipt.items() if key != "receiptSha256"}
+    encoded = json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def git_state(repository: Path) -> dict[str, Any]:
+    revision = subprocess.run(
+        ["git", "-C", str(repository), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    status = subprocess.run(
+        ["git", "-C", str(repository), "status", "--porcelain"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return {
+        "revision": revision.stdout.strip() if revision.returncode == 0 else "unavailable",
+        "dirty": bool(status.stdout.strip()) if status.returncode == 0 else None,
+    }
+
+
+def workflow_stage_command(data: dict[str, Any], stage: str) -> tuple[str, list[str]]:
+    mapping = {
+        "persistence-discovery": (
+            "persistenceDiscovery",
+            data["persistenceDiscovery"]["scaffoldCommand"],
+        ),
+        "legacy-characterization": (
+            "legacyCharacterization",
+            data["linqPad"]["characterizationCommand"],
+        ),
+        "known-bad": ("knownBad", data["linqPad"]["knownBadCommand"]),
+        "parity": ("parity", data["linqPad"]["parityCommand"]),
+    }
+    return mapping[stage]
+
+
+def validate_stage_result(stage: str, value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or value.get("schemaVersion") != 1 or value.get("stage") != stage:
+        raise InputError(f"{stage} must write a schemaVersion 1 result for its exact stage")
+    if stage == "legacy-characterization":
+        for field in ("scenarioCount", "happyCount", "unhappyCount"):
+            if not isinstance(value.get(field), int) or isinstance(value[field], bool) or value[field] < 1:
+                raise InputError(f"legacy-characterization result.{field} must be a positive integer")
+        if value["happyCount"] + value["unhappyCount"] > value["scenarioCount"]:
+            raise InputError("characterization happy/unhappy counts exceed scenarioCount")
+    elif stage == "known-bad":
+        if value.get("knownBadDetected") is not True:
+            raise InputError("known-bad result must prove knownBadDetected=true")
+        require_string(value, "deliberateMismatchId")
+    elif stage == "parity":
+        numeric_fields = (
+            "caseCount",
+            "exactMatches",
+            "approvedDeltas",
+            "unapprovedHttpMismatches",
+            "unapprovedDatabaseMismatches",
+            "unapprovedSideEffectMismatches",
+            "fixtureRestoreFailures",
+        )
+        for field in numeric_fields:
+            if not isinstance(value.get(field), int) or isinstance(value[field], bool) or value[field] < 0:
+                raise InputError(f"parity result.{field} must be a non-negative integer")
+        if value["caseCount"] < 1:
+            raise InputError("parity result.caseCount must be positive")
+        if value["exactMatches"] + value["approvedDeltas"] != value["caseCount"]:
+            raise InputError("every parity case must be an exact match or approved delta")
+        for field in (
+            "unapprovedHttpMismatches",
+            "unapprovedDatabaseMismatches",
+            "unapprovedSideEffectMismatches",
+            "fixtureRestoreFailures",
+        ):
+            if value[field] != 0:
+                raise InputError(f"parity result.{field} must be zero")
+    return value
+
+
+def run_workflow_stage(input_path: Path, slice_id: str, stage: str) -> None:
+    data = load_json(input_path)
+    validate_input(data)
+    target = Path(data["targetRepository"]).expanduser().resolve()
+    slice_directory = target / "migration/slices" / slice_id
+    if not slice_directory.is_dir():
+        raise InputError(f"Migration slice does not exist: {slice_directory}")
+    receipt_name, command = workflow_stage_command(data, stage)
+    started = datetime.now(timezone.utc)
+    result_path = slice_directory / "evidence/results" / f"{receipt_name}.json"
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    stage_environment = os.environ.copy()
+    stage_environment["FACTORY_STAGE_RESULT_PATH"] = str(result_path)
+    stage_environment["PARITY_EVIDENCE_PATH"] = str(
+        result_path.with_name(f"{receipt_name}.details.json")
+    )
+    result = subprocess.run(
+        command, cwd=target, capture_output=True, check=False, env=stage_environment
+    )
+    completed = datetime.now(timezone.utc)
+    output = result.stdout + result.stderr
+    receipts = slice_directory / "evidence/receipts"
+    receipts.mkdir(parents=True, exist_ok=True)
+    log_path = receipts / f"{receipt_name}.log"
+    log_path.write_bytes(output)
+
+    input_artifacts = {
+        "migrationInput": {"path": input_path.resolve().as_posix(), "sha256": sha256_file(input_path)}
+    }
+    for contract in data["legacyContracts"]:
+        path = Path(contract["path"]).expanduser().resolve()
+        input_artifacts[f"legacyContract:{contract['id']}"] = {
+            "path": path.as_posix(),
+            "revision": contract["revision"],
+            "sha256": sha256_file(path),
+        }
+    output_artifacts: dict[str, Any] = {}
+    semantic_error: str | None = None
+    parsed_result: dict[str, Any] | None = None
+    if stage == "persistence-discovery":
+        discovery_root = Path(data["persistenceDiscovery"]["outputDirectory"]).expanduser().resolve()
+        generated_files = hash_tree(discovery_root)
+        if result.returncode == 0 and not generated_files:
+            semantic_error = (
+                "Persistence discovery succeeded but produced no files in the declared outputDirectory."
+            )
+        output_artifacts["persistenceDiscovery"] = {
+            "path": discovery_root.as_posix(),
+            "files": generated_files,
+        }
+    else:
+        if result.returncode == 0 and not result_path.is_file():
+            semantic_error = f"{stage} produced no result at FACTORY_STAGE_RESULT_PATH"
+        elif result_path.is_file():
+            try:
+                parsed_result = validate_stage_result(stage, load_json(result_path))
+            except InputError as error:
+                semantic_error = str(error)
+            output_artifacts["stageResult"] = {
+                "path": result_path.relative_to(slice_directory).as_posix(),
+                "sha256": sha256_file(result_path),
+            }
+    profile = load_target_profile("aspnet-core-ef-v1")["profile"]
+    pack = load_pack_manifest()
+    receipt: dict[str, Any] = {
+        "schemaVersion": pack.get("evidenceReceiptSchemaVersion", 1),
+        "name": receipt_name,
+        "stage": stage,
+        "command": command,
+        "workingDirectory": target.as_posix(),
+        "startedAt": started.isoformat(),
+        "completedAt": completed.isoformat(),
+        "durationMilliseconds": round((completed - started).total_seconds() * 1000, 3),
+        "exitCode": result.returncode if semantic_error is None else 2,
+        "pack": {"id": pack["id"], "version": pack["version"]},
+        "requestContext": data["requestContext"],
+        "profile": {
+            "id": profile["id"],
+            "version": profile["version"],
+            "sha256": sha256_file(FACTORY_ROOT / "profiles/aspnet-core-ef-v1.yaml"),
+        },
+        "source": git_state(Path(data["legacyRepository"])),
+        "target": git_state(target),
+        "output": {
+            "path": log_path.relative_to(slice_directory).as_posix(),
+            "sha256": hashlib.sha256(output).hexdigest(),
+            "bytes": len(output),
+        },
+        "artifacts": {},
+        "inputArtifacts": input_artifacts,
+        "outputArtifacts": output_artifacts,
+        "parsedResult": parsed_result if stage != "persistence-discovery" else None,
+        "semanticError": semantic_error,
+    }
+    receipt["receiptSha256"] = canonical_receipt_hash(receipt)
+    receipt_path = receipts / f"{receipt_name}.json"
+    receipt_path.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    sys.stdout.buffer.write(output)
+    print(f"Workflow receipt: {receipt_path}")
+    if result.returncode != 0:
+        raise subprocess.CalledProcessError(result.returncode, command)
+    if semantic_error is not None:
+        raise InputError(semantic_error)
+
+
+def run_capability_review(input_path: Path, review_id: str) -> None:
+    data = load_json(input_path)
+    validate_input(data)
+    matches = [item for item in data["capabilityReviews"] if item["id"] == review_id]
+    if len(matches) != 1:
+        raise InputError(f"Capability review is not uniquely declared: {review_id}")
+    review = matches[0]
+    target = Path(data["targetRepository"]).expanduser().resolve()
+    reviewed_slices = []
+    for slice_id in review["sliceIds"]:
+        slice_directory = target / "migration/slices" / slice_id
+        validation = subprocess.run(
+            [
+                sys.executable,
+                str(FACTORY_ROOT / "scripts/validate_slice.py"),
+                str(slice_directory),
+                "--phase",
+                "complete",
+            ],
+            capture_output=True,
+            check=False,
+        )
+        if validation.returncode != 0:
+            sys.stdout.buffer.write(validation.stdout + validation.stderr)
+            raise InputError(f"Capability review requires completed slice: {slice_id}")
+        reviewed_slices.append(slice_id)
+
+    started = datetime.now(timezone.utc)
+    result = subprocess.run(review["command"], cwd=target, capture_output=True, check=False)
+    completed = datetime.now(timezone.utc)
+    output = result.stdout + result.stderr
+    review_directory = target / "migration/capability-reviews" / review_id
+    review_directory.mkdir(parents=True, exist_ok=True)
+    log_path = review_directory / "capabilityReview.log"
+    log_path.write_bytes(output)
+    receipt: dict[str, Any] = {
+        "schemaVersion": 1,
+        "name": "capabilityReview",
+        "reviewId": review_id,
+        "unit": review["unit"],
+        "sliceIds": reviewed_slices,
+        "command": review["command"],
+        "startedAt": started.isoformat(),
+        "completedAt": completed.isoformat(),
+        "exitCode": result.returncode,
+        "migrationInputSha256": sha256_file(input_path),
+        "target": git_state(target),
+        "output": {"path": log_path.name, "sha256": hashlib.sha256(output).hexdigest()},
+    }
+    receipt["receiptSha256"] = canonical_receipt_hash(receipt)
+    (review_directory / "capabilityReview.json").write_text(
+        json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    sys.stdout.buffer.write(output)
+    print(f"Capability review receipt: {review_directory / 'capabilityReview.json'}")
+    if result.returncode != 0:
+        raise subprocess.CalledProcessError(result.returncode, review["command"])
 
 
 def managed_factory_files(target: Path) -> dict[Path, Path]:
@@ -244,10 +581,6 @@ def managed_factory_files(target: Path) -> dict[Path, Path]:
                 if source.is_file():
                     files[source] = destination_directory / source.relative_to(source_directory)
     return files
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def write_pack_record(target: Path, files: dict[Path, Path]) -> None:
@@ -642,6 +975,24 @@ def build_parser() -> argparse.ArgumentParser:
     scaffold_parser.add_argument("input", type=Path)
     scaffold_parser.add_argument("--slice", required=True)
 
+    stage_parser = subparsers.add_parser(
+        "run-stage", help="Execute an exact owner-declared discovery or parity command and record it"
+    )
+    stage_parser.add_argument("input", type=Path)
+    stage_parser.add_argument("--slice", required=True)
+    stage_parser.add_argument(
+        "--stage",
+        required=True,
+        choices=("persistence-discovery", "legacy-characterization", "known-bad", "parity"),
+    )
+
+    capability_parser = subparsers.add_parser(
+        "capability-review",
+        help="Validate all declared slices and run the cumulative controller/capability review",
+    )
+    capability_parser.add_argument("input", type=Path)
+    capability_parser.add_argument("--id", required=True)
+
     upgrade_parser = subparsers.add_parser(
         "upgrade", help="Preview or explicitly apply a versioned factory-control upgrade"
     )
@@ -664,6 +1015,10 @@ def main() -> int:
             new_slice(args.input, args.id, args.method, args.route, args.capability)
         elif args.command == "scaffold-target":
             scaffold_target(args.input, args.slice)
+        elif args.command == "run-stage":
+            run_workflow_stage(args.input, args.slice, args.stage)
+        elif args.command == "capability-review":
+            run_capability_review(args.input, args.id)
         elif args.command == "upgrade":
             upgrade_controls(args.input, args.apply)
         return 0

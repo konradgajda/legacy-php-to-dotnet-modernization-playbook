@@ -2,8 +2,10 @@
 
 ## Evidence-Led Sequence
 
-Starting with EF Core can be efficient for schema discovery, but starting with EF as the design
-source creates schema-shaped APIs and leaks persistence concerns. Use this sequence instead.
+Starting with a database-first ORM snapshot is an approved discovery prerequisite when it makes the
+legacy data model visible. Generate it into the authorized analysis workspace and treat it as
+evidence, not target architecture. Starting with generated EF types as the design source creates
+schema-shaped APIs and leaks persistence concerns. Use this sequence instead.
 The [local database-first and integration workflow](local-database-and-integration-workflow.md)
 expands this sequence for backup restores, Docker/WSL execution, incremental LINQPad tests, and
 temporary file-transfer adapters.
@@ -33,6 +35,18 @@ identifies safe fixtures; it does not replace runtime and source discovery. Run
 
 ### 2. Analyze The Legacy System
 
+Record every Swagger, OpenAPI, controller-derived, and consumer contract with an immutable revision.
+Treat each as a hypothesis: classify every difference found against the runnable legacy API instead
+of silently choosing documentation or code as authoritative.
+
+When database-first inspection is needed, run the declared discovery scaffold command before target
+design. Its output remains outside target projects:
+
+```bash
+python3 scripts/migration_factory.py run-stage migration-input.json \
+  --slice <slice-id> --stage persistence-discovery
+```
+
 Trace the route and middleware through controllers, services, queries, database objects,
 integrations, side effects, error paths, deployment assumptions, identity boundaries, and
 existing operational signals. Record this in `legacy-analysis.md`. Source reading forms
@@ -54,6 +68,14 @@ behavior from intended behavior.
 Build a reusable harness and sanitized fixtures. Run it against PHP, save the baseline, then
 alter an expected result and prove the comparator rejects it. Target coding starts only after
 this known-bad check succeeds.
+
+Execute the owner-declared commands through Factory so exact commands, input and contract hashes,
+output, and revisions become receipts:
+
+```bash
+python3 scripts/migration_factory.py run-stage migration-input.json --slice <slice-id> --stage legacy-characterization
+python3 scripts/migration_factory.py run-stage migration-input.json --slice <slice-id> --stage known-bad
+```
 
 Create explicit happy and unhappy scenarios from every reachable branch. Persist HTTP observations,
 source database state, resulting database state, and classification as JSON. Keep accepted LINQPad
@@ -116,6 +138,7 @@ collation, defaults, triggers, zero dates, precision, and transaction assumption
 
 Treat generated EF entities as database adapters, not domain or contract models. Commit generated
 output separately from hand-written behavior when repository policy permits.
+Regenerate the approved target model from the reviewed command; never copy the discovery snapshot.
 
 A repository or persistence adapter is expected when the use case requires database access, but its
 application-owned port is derived from the real read/write requirement. Reads expose narrow projected
@@ -204,6 +227,15 @@ After any refactoring, rerun the accepted LINQPad suites for all current and pre
 endpoints in the change's impact set. A shared transport, authorization, serialization, compatibility,
 persistence, or integration change requires a correspondingly broader regression run. Keep the
 accepted legacy baseline immutable unless a deliberate contract change is separately approved.
+
+When all slices declared for a controller or capability are complete, run the cumulative gate:
+
+```bash
+python3 scripts/migration_factory.py capability-review migration-input.json --id <review-id>
+```
+
+Factory validates every declared slice as complete, then runs the declared solution-wide regression
+and refactoring review command and writes a tamper-evident capability-review receipt.
 
 ### 13. Release And Learn
 

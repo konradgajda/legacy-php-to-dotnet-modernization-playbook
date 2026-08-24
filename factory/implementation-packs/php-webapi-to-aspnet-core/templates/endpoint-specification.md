@@ -3,6 +3,8 @@
 ## Source
 
 - Legacy route/controller/action: TODO_REQUIRED
+- Swagger/OpenAPI/controller-derived artifact IDs and revisions: TODO_REQUIRED
+- Documentation/source/runtime differences and classification: TODO_REQUIRED or `None`
 - Authentication and middleware: TODO_REQUIRED
 - Dependencies and side effects: TODO_REQUIRED
 - Evidence revision: TODO_REQUIRED

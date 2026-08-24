@@ -12,6 +12,18 @@
     "evidenceRevision": "TODO_REQUIRED",
     "reviewed": false
   },
+  "contractDiscovery": {
+    "versionedSourcesReviewed": false,
+    "runtimeConfirmed": false,
+    "differencesClassified": false,
+    "reviewed": false
+  },
+  "persistenceDiscovery": {
+    "databaseFirstSnapshotGenerated": false,
+    "outputQuarantinedFromTarget": false,
+    "providerAndCommandRecorded": false,
+    "reviewed": false
+  },
   "testStrategy": {
     "legacyBaselineAccepted": false,
     "knownBadDetected": false,

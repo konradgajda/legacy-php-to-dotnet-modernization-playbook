@@ -31,6 +31,8 @@ REQUIRED_FILES = (
 )
 
 REQUIRED_RECEIPTS = (
+    "persistenceDiscovery",
+    "legacyCharacterization",
     "knownBad",
     "targetTests",
     "architecture",
@@ -107,6 +109,8 @@ def validate_scenarios(path: Path, errors: list[str], complete: bool = False) ->
     if "happy" not in kinds or "unhappy" not in kinds:
         errors.append("scenario catalog must contain happy and unhappy cases")
     alertable_signal_found = False
+    method = str(endpoint.get("method", "")).upper() if isinstance(endpoint, dict) else ""
+    mutating = method in {"POST", "PUT", "PATCH", "DELETE"}
     for index, case in enumerate(cases):
         if not isinstance(case, dict):
             errors.append(f"scenarios.json cases[{index}] must be an object")
@@ -148,6 +152,39 @@ def validate_scenarios(path: Path, errors: list[str], complete: bool = False) ->
         for field in ("databaseBefore", "databaseAfter", "cleanup"):
             if not isinstance(case.get(field), list):
                 errors.append(f"scenarios.json cases[{index}].{field} must be an array")
+        transition = case.get("stateTransition")
+        if not isinstance(transition, dict):
+            errors.append(f"scenarios.json cases[{index}].stateTransition must be an object")
+        else:
+            allowed_expectations = {"changed", "unchanged"} if mutating else {"read-only", "unchanged"}
+            if complete and transition.get("expectation") not in allowed_expectations:
+                errors.append(
+                    f"scenarios.json cases[{index}].stateTransition.expectation must be one of "
+                    + ", ".join(sorted(allowed_expectations))
+                )
+            for field in ("baselineRef", "legacyResultRef", "targetResultRef"):
+                if not isinstance(transition.get(field), str) or not transition[field].strip():
+                    errors.append(
+                        f"scenarios.json cases[{index}].stateTransition.{field} must be a non-empty string"
+                    )
+            if not isinstance(transition.get("resetRequired"), bool):
+                errors.append(
+                    f"scenarios.json cases[{index}].stateTransition.resetRequired must be a boolean"
+                )
+            if not isinstance(transition.get("sideEffects"), list):
+                errors.append(
+                    f"scenarios.json cases[{index}].stateTransition.sideEffects must be an array"
+                )
+            if complete and mutating:
+                if transition.get("resetRequired") is not True:
+                    errors.append(
+                        f"scenarios.json cases[{index}] mutating state transition requires resetRequired=true"
+                    )
+                for field in ("databaseBefore", "databaseAfter", "cleanup"):
+                    if not case.get(field):
+                        errors.append(
+                            f"scenarios.json cases[{index}].{field} must contain explicit write-state assertions"
+                        )
         parity_decision = case.get("parityDecision")
         if parity_decision not in {"match", "approved-delta"}:
             errors.append(
@@ -296,6 +333,25 @@ def validate_design(slice_directory: Path, errors: list[str]) -> None:
         "evidenceRevision"
     ].strip():
         errors.append("design-review.legacyAnalysis.evidenceRevision must be a non-empty string")
+
+    for section_name, fields in (
+        (
+            "contractDiscovery",
+            ("versionedSourcesReviewed", "runtimeConfirmed", "differencesClassified", "reviewed"),
+        ),
+        (
+            "persistenceDiscovery",
+            (
+                "databaseFirstSnapshotGenerated",
+                "outputQuarantinedFromTarget",
+                "providerAndCommandRecorded",
+                "reviewed",
+            ),
+        ),
+    ):
+        section = review.get(section_name, {})
+        for field in fields:
+            require_boolean(section.get(field), f"design-review.{section_name}.{field}", errors)
 
     test_strategy = review.get("testStrategy", {})
     for field in ("legacyBaselineAccepted", "knownBadDetected", "reviewed"):
@@ -516,6 +572,50 @@ def validate_receipts(slice_directory: Path, manifest: dict[str, Any], errors: l
             continue
         if receipt.get("name") != name:
             errors.append(f"{label} receipt name must be {name}")
+        expected_stage = {
+            "persistenceDiscovery": "persistence-discovery",
+            "legacyCharacterization": "legacy-characterization",
+            "knownBad": "known-bad",
+            "parity": "parity",
+        }.get(name)
+        if expected_stage is not None and receipt.get("stage") != expected_stage:
+            errors.append(f"{label} must come from Factory run-stage {expected_stage}")
+        parsed = receipt.get("parsedResult")
+        if name == "legacyCharacterization":
+            if not isinstance(parsed, dict) or any(
+                not isinstance(parsed.get(field), int) or isinstance(parsed[field], bool) or parsed[field] < 1
+                for field in ("scenarioCount", "happyCount", "unhappyCount")
+            ):
+                errors.append(f"{label} must contain parsed positive characterization counts")
+        elif name == "knownBad":
+            if not isinstance(parsed, dict) or parsed.get("knownBadDetected") is not True:
+                errors.append(f"{label} must contain parsed knownBadDetected=true")
+        elif name == "parity":
+            if not isinstance(parsed, dict):
+                errors.append(f"{label} must contain a parsed parity result")
+            else:
+                case_count = parsed.get("caseCount")
+                exact = parsed.get("exactMatches")
+                approved = parsed.get("approvedDeltas")
+                if (
+                    not isinstance(case_count, int)
+                    or isinstance(case_count, bool)
+                    or case_count < 1
+                    or not isinstance(exact, int)
+                    or isinstance(exact, bool)
+                    or not isinstance(approved, int)
+                    or isinstance(approved, bool)
+                    or exact + approved != case_count
+                ):
+                    errors.append(f"{label} must classify every executed case")
+                for field in (
+                    "unapprovedHttpMismatches",
+                    "unapprovedDatabaseMismatches",
+                    "unapprovedSideEffectMismatches",
+                    "fixtureRestoreFailures",
+                ):
+                    if parsed.get(field) != 0:
+                        errors.append(f"{label}.parsedResult.{field} must be zero")
         command = receipt.get("command")
         if not isinstance(command, list) or not command or not all(
             isinstance(part, str) and part for part in command

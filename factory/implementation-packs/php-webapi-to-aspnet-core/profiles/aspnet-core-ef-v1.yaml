@@ -3,7 +3,7 @@ schema_version: 1
 profile:
   id: aspnet-core-ef-v1
   type: target
-  version: 1.2.0
+  version: 1.3.0
   kernel_compatibility: 1.x
   status: reference
 
@@ -100,6 +100,12 @@ architecture_rules:
     rule: Diagnostic verbosity is configurable, narrow, audited, time-bound, redacted, and automatically restored to its production level.
   - id: ARCH015
     rule: Project and package dependencies are declared by this profile.
+  - id: ARCH016
+    rule: Discovery ORM output is quarantined from target code; approved reverse-engineered EF types remain generated persistence details.
+  - id: ARCH017
+    rule: Legacy Swagger, OpenAPI, and controller-derived contracts are versioned hypotheses confirmed or corrected by runtime characterization.
+  - id: ARCH018
+    rule: Capability or controller consolidation requires cumulative regression across every affected accepted endpoint.
 
 assets:
   generator: ../scripts/new-migration-solution.sh
@@ -125,6 +131,9 @@ validation:
     ARCH013: deferred_capability_gate
     ARCH014: observability_gate
     ARCH015: project_dependency_graph
+    ARCH016: design_gate
+    ARCH017: design_gate
+    ARCH018: design_gate
 
 scaffolding:
   required_components: [Api, CompositionRoot, Contracts, Application]

@@ -35,7 +35,11 @@ python3 "$PACK/scripts/migration_factory.py" bootstrap "$INPUT"
 python3 "$PACK/scripts/migration_factory.py" new-slice "$INPUT" \
 	--id locations-read --method GET --route /locations --capability "Read locations"
 python3 "$PACK/scripts/validate_slice.py" "$TARGET/migration/slices/locations-read" --phase scaffold
-# Characterize behavior, prove known-bad detection, compare designs, and obtain review.
+# Generate the quarantined discovery ORM snapshot, characterize behavior, and prove known-bad detection.
+python3 "$PACK/scripts/migration_factory.py" run-stage "$INPUT" --slice locations-read --stage persistence-discovery
+python3 "$PACK/scripts/migration_factory.py" run-stage "$INPUT" --slice locations-read --stage legacy-characterization
+python3 "$PACK/scripts/migration_factory.py" run-stage "$INPUT" --slice locations-read --stage known-bad
+# Compare designs and obtain review.
 python3 "$PACK/scripts/validate_slice.py" "$TARGET/migration/slices/locations-read" --phase design
 python3 "$PACK/scripts/migration_factory.py" scaffold-target "$INPUT" --slice locations-read
 ```
@@ -45,6 +49,14 @@ Automatic scaffolding is available only after the design gate approves an exact 
 The request context is the owner-level execution contract. `migration-input.json` supplies the
 pack-specific local endpoints, repositories, databases, fixtures, and harness and references the
 validated request ID, revision, and maximum phase.
+It also records versioned Swagger/OpenAPI/controller contract hypotheses, the exact database-first
+discovery command and quarantined output, executable characterization/known-bad/parity commands,
+and cumulative controller/capability review groups.
+
+`run-stage` sets `FACTORY_STAGE_RESULT_PATH`. Characterization, known-bad, and parity commands must
+write their machine-readable stage result there. Parity closes only when every executed case is an
+exact match or approved delta and the parsed report contains zero unapproved HTTP/database/side-effect
+mismatch and zero reset failure. Mutating scenarios cannot use empty T0/T1/cleanup assertions.
 
 ## Method And Profile Relationship
 

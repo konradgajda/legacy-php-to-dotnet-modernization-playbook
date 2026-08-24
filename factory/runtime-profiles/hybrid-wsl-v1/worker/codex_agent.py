@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import shutil
@@ -40,7 +41,9 @@ def selected_task(document: dict[str, Any], task_id: str) -> dict[str, Any]:
     if len(matches) != 1:
         raise CodexAgentError(f"task is not uniquely defined: {task_id}")
     task = matches[0]
-    if task["kind"] not in {"plan", "design", "implement", "verify", "review", "document"}:
+    if task["kind"] not in {
+        "discover", "characterize", "plan", "design", "implement", "verify", "review", "document"
+    }:
         raise CodexAgentError(f"task kind is not supported by the Codex adapter: {task['kind']}")
     return task
 
@@ -51,6 +54,16 @@ def task_prompt(document: dict[str, Any], task: dict[str, Any]) -> str:
         objective = f"Complete Factory task {task['id']}"
     done_when = "\n".join(f"- {item}" for item in task["doneWhen"])
     file_scope = "\n".join(f"- {item}" for item in task["fileScope"])
+    workspaces = "\n".join(
+        f"- {item['id']}: {item.get('rootPath', 'declared by runtime')} ({item.get('access', item.get('mode', 'policy-controlled'))})"
+        for item in document.get("workspaces", [])
+    ) or "- Current target worktree only"
+    implementation_input = document.get("request", {}).get("implementationPack", {}).get("inputFile")
+    migration_context = (
+        f"\nReviewed implementation-pack input: {implementation_input}\n"
+        if isinstance(implementation_input, str) and implementation_input
+        else ""
+    )
     return f"""You are the bounded implementation agent for a validated Factory job.
 
 Job objective:
@@ -66,12 +79,46 @@ Allowed file scope:
 Completion criteria:
 {done_when}
 
+Declared workspaces:
+{workspaces}
+{migration_context}
+
 Work only in the current Git worktree and within the declared file scope. Inspect the repository
-before editing. Preserve existing behavior unless the task explicitly changes it. Run relevant
+and the approved read-only legacy/contract/slice evidence before editing. Treat generated discovery
+ORM and Swagger/OpenAPI as hypotheses; runtime characterization and accepted parity evidence are
+authoritative. Preserve existing behavior unless the task explicitly changes it. Run relevant
 non-destructive checks available in the repository. Do not commit, push, merge, deploy, access
 secrets, change external systems, or expand scope. Stop and explain the blocker when the criteria
 cannot be met safely. End with a concise summary of changes, checks run, and remaining risks.
 """
+
+
+def changed_paths(worktree: Path) -> list[str]:
+    tracked = subprocess.run(
+        ["git", "-C", str(worktree), "diff", "--name-only", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    untracked = subprocess.run(
+        ["git", "-C", str(worktree), "ls-files", "--others", "--exclude-standard"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    return sorted(set(tracked + untracked))
+
+
+def outside_file_scope(paths: list[str], scopes: list[str]) -> list[str]:
+    def allowed(path: str) -> bool:
+        return any(
+            path == scope.rstrip("/")
+            or path.startswith(scope.rstrip("/") + "/")
+            or fnmatch.fnmatch(path, scope)
+            for scope in scopes
+        )
+
+    return [path for path in paths if not allowed(path)]
 
 
 def build_command(
@@ -161,7 +208,7 @@ def run_agent(
     if selection["adapter"] != "cloud-agent":
         raise CodexAgentError("selected model is not available through the Codex cloud-agent adapter")
 
-    writable = task["kind"] in {"implement", "document"}
+    writable = task["kind"] in {"discover", "characterize", "design", "implement", "document"}
     command = build_command(codex_bin, selection, worktree, writable)
     prompt = task_prompt(document, task).encode("utf-8")
     started = datetime.now(timezone.utc)
@@ -195,6 +242,12 @@ def run_agent(
         if exit_code == 0:
             exit_code = 1
 
+    changed = changed_paths(worktree) if writable else []
+    scope_violations = outside_file_scope(changed, task["fileScope"])
+    if scope_violations and exit_code == 0:
+        exit_code = 1
+        parse_error = "agent changed files outside declared fileScope"
+
     transcript_path = receipt_root / f"{task_id}.codex.jsonl"
     stderr_path = receipt_root / f"{task_id}.codex.stderr.log"
     final_path = receipt_root / f"{task_id}.codex.final.md"
@@ -212,6 +265,8 @@ def run_agent(
         "exitCode": exit_code,
         "timedOut": timed_out,
         "parseError": parse_error,
+        "changedPaths": changed,
+        "fileScopeViolations": scope_violations,
         "modelUsage": {
             "modelRef": selection["modelRef"],
             "provider": selection["provider"],

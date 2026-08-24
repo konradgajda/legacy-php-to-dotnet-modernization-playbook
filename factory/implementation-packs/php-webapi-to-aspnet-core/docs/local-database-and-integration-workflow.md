@@ -20,16 +20,19 @@ captured payloads, credentials, host names, and private evidence outside this pu
    authorization, not-found, conflict, malformed-input, and dependency-failure scenarios.
 6. Save the accepted legacy baseline and deliberately change one expected result to prove that the
    comparator detects a known-bad outcome. Preserve the accepted cases as regression controls.
-7. Compare target designs, resolve or record fit-gaps, and obtain design approval.
-8. Scaffold the approved solution, then reverse-engineer only the tables and views required by the
-   current slice into `Infrastructure.Persistence/Generated`.
-9. Implement the contract, use case, and adapters. Treat generated EF Core types as persistence
+7. Generate a discovery-only database-first ORM snapshot in the authorized analysis directory;
+   record and hash its provider, version, command, selected objects, and output. Do not reference it
+   from target projects.
+8. Compare target designs, resolve or record fit-gaps, and obtain design approval.
+9. Scaffold the approved solution, then regenerate only the reviewed tables and views required by
+   the current slice into `Infrastructure.Persistence/Generated`; never copy the discovery snapshot.
+10. Implement the contract, use case, and adapters. Treat generated EF Core types as persistence
    details; do not expose them as public contracts or use them as the target domain design.
-10. Run the target in its local container and compare both HTTP results and database state with the
+11. Run the target in its local container and compare both HTTP results and database state with the
     legacy baseline. Restore `T0` before each implementation performs a write and again in `finally`.
-11. Review each endpoint-sized increment. Review the whole capability or controller when its related
+12. Review each endpoint-sized increment. Review the whole capability or controller when its related
     endpoints are complete, then retain all accepted tests for later slices.
-12. After refactoring, rerun the accepted LINQPad suites for the current slice and every previously
+13. After refactoring, rerun the accepted LINQPad suites for the current slice and every previously
     migrated endpoint that the changed code can affect.
 
 The first pilot should be a small representative walking skeleton, not automatically the easiest
@@ -50,7 +53,9 @@ legacy and target against a mutated shared database is not valid parity evidence
 
 Database-first scaffolding is a discovery and adapter-generation technique, not an architecture
 decision. Record the exact provider version and scaffold command, keep generated output separate
-from hand-written behavior, and regenerate only within the reviewed slice boundary.
+from hand-written behavior, and regenerate only within the reviewed slice boundary. A pre-design
+snapshot belongs outside target projects; the post-approval model is generated afresh into
+`Infrastructure.Persistence/Generated`.
 
 ## Evidence When Source Or Documentation Is Missing
 
@@ -90,6 +95,22 @@ Full-dataset passes complement the behavior matrix: they broaden data-shape and 
 while explicit happy, unhappy, boundary, identity, and dependency-failure scenarios cover behavior.
 For mutating endpoints, use disposable database copies or restore `T0` per isolated case; do not let
 one record's write change the inputs or timing of later comparisons.
+
+## Enforced Write State Transition
+
+Every `POST`, `PUT`, `PATCH`, and `DELETE` scenario declares an explicit transition:
+
+```text
+independent T0 -> legacy request -> legacy HTTP + legacy T1 + side effects -> verified reset
+independent T0 -> target request -> target HTTP + target T1 + side effects -> verified reset
+```
+
+Empty `databaseBefore`, `databaseAfter`, or `cleanup` assertions are rejected for mutating endpoints,
+including validation and not-found cases where the expected transition is `unchanged`. The parity
+command must write the standardized JSON result to `FACTORY_STAGE_RESULT_PATH`. Factory parses it
+and requires every executed case to be either an exact match or an owner-approved delta, with zero
+unapproved HTTP, database, or side-effect mismatch and zero fixture-restoration failure. An exit code
+alone and hand-edited `databaseStateMatched` fields are not sufficient promotion evidence.
 
 ## Test Responsibilities
 

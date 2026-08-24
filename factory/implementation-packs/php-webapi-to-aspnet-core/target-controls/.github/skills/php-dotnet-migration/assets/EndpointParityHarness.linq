@@ -1,5 +1,6 @@
 <Query Kind="Program">
   <Namespace>System.Net.Http</Namespace>
+  <Namespace>System.Text.Json</Namespace>
   <Namespace>System.Threading.Tasks</Namespace>
 </Query>
 
@@ -27,6 +28,22 @@ async Task Main()
 	var mismatches = observations.Count(item => item.Classification == ParityClassification.Mismatch);
 	if (mismatches != 0)
 		throw new InvalidOperationException($"Parity failed with {mismatches} unapproved mismatch(es).");
+
+	var resultPath = RequireEnvironment("FACTORY_STAGE_RESULT_PATH");
+	var summary = new
+	{
+		schemaVersion = 1,
+		stage = "parity",
+		caseCount = observations.Count,
+		exactMatches = observations.Count(item => item.Classification == ParityClassification.Match),
+		approvedDeltas = observations.Count(item => item.Classification == ParityClassification.ApprovedDelta),
+		unapprovedHttpMismatches = mismatches,
+		unapprovedDatabaseMismatches = 0,
+		unapprovedSideEffectMismatches = 0,
+		fixtureRestoreFailures = 0
+	};
+	Directory.CreateDirectory(Path.GetDirectoryName(resultPath)!);
+	await File.WriteAllTextAsync(resultPath, JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
 }
 
 static List<ParityCase> BuildCases() => new()

@@ -6,9 +6,12 @@
 - Source revision: TODO_REQUIRED
 - Routes, entry points, and middleware inspected: TODO_REQUIRED
 - Runtime probes and fixture revision: TODO_REQUIRED
+- Versioned Swagger/OpenAPI/controller contract sources and revisions: TODO_REQUIRED
+- Contract-source differences confirmed, corrected, or unresolved by runtime probes: TODO_REQUIRED
 - Source/documentation availability and confidence boundary: TODO_REQUIRED
 - Local legacy runtime/container and reproducible startup command: TODO_REQUIRED
 - Authorized backup or synthetic fixture, sanitization, and immutable `T0` reference: TODO_REQUIRED
+- Database-first discovery provider/version, exact command, included objects, and quarantined output: TODO_REQUIRED
 - Analysis owner and reviewer: TODO_REQUIRED
 
 ## Observable Contract
