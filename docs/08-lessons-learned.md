@@ -14,6 +14,13 @@ Before implementation:
 4. Separate intentional behavior from accidental framework behavior.
 5. Decide which quirks must be preserved and which deviations require approval.
 
+Swagger/OpenAPI and generated examples are discovery inputs, not runtime authorities. Automated or
+AI-assisted documentation comparison may efficiently identify candidate differences, but each
+candidate must be confirmed against the runnable source and target using the same sanitized fixture.
+Do not change a replacement API to imitate stale documentation when its observable behavior already
+matches the source runtime. Test documentation quality separately because runtime differential tests
+cannot detect missing request bodies, response declarations, or schema metadata.
+
 Contract parity is a transition strategy, not a permanent architectural goal. Isolate compatibility behavior so it can be retired after consumers move.
 
 ## 2. Specifications Reduce Repeated Archaeology

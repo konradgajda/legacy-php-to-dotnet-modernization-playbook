@@ -39,6 +39,14 @@ Record every Swagger, OpenAPI, controller-derived, and consumer contract with an
 Treat each as a hypothesis: classify every difference found against the runnable legacy API instead
 of silently choosing documentation or code as authoritative.
 
+Documentation-diff and AI-assisted comparison output is a candidate-finding queue, not an
+implementation backlog. Before accepting a reported shape, key, type, nullability, required-field,
+or status-code defect, run the same sanitized case against both runtimes and classify the result as
+runtime mismatch, documentation-only mismatch, approved deviation, or unresolved. Never alter the
+target runtime solely to match a generated example. Run an independent generated-OpenAPI gate for
+paths, parameters, request bodies, media types, responses, schemas, and nullability because runtime
+parity cannot observe missing documentation metadata.
+
 When database-first inspection is needed, run the declared discovery scaffold command before target
 design. Its output remains outside target projects:
 

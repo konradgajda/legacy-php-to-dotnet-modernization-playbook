@@ -42,5 +42,7 @@
 - Happy, edge, validation, auth, not-found, conflict, and dependency-failure cases: TODO_REQUIRED
 - Controlled known-bad case: TODO_REQUIRED
 - Differential result: TODO_REQUIRED
+- Documentation-diff candidates classified by runtime evidence: TODO_REQUIRED or `None`
+- Generated OpenAPI paths, parameters, request bodies, media types, responses, schemas, and nullability: TODO_REQUIRED
 - Repeated record-level performance probe and correlated diagnostic evidence: TODO_REQUIRED or `None`
 - Approved deviations: TODO_REQUIRED or `None`
