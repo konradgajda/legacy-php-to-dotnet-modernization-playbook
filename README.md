@@ -41,6 +41,7 @@ Before writing target code for a slice, establish a reviewed test strategy again
 | 6 | [Cutover & Rollback](docs/06-cutover-and-rollback.md) | Staged rollout, instant rollback, monitoring |
 | 6A | [Incident & Data Recovery](docs/06a-incident-and-data-recovery.md) | Containment, affected-write scoping, correction, and verification |
 | 7 | [AI-Assisted Analysis](docs/07-ai-assisted-analysis.md) | Using AI for code translation and test generation |
+| 7A | [Copilot Multi-Model Workflow](docs/07a-copilot-multi-model-workflow.md) | Technology-agnostic agents for features, fixes, refactoring and migrations; model selection and quality gates |
 | 8 | [Lessons Learned](docs/08-lessons-learned.md) | Reusable engineering lessons without customer-specific details |
 | 9 | [Migration Factory](docs/09-migration-factory.md) | Executable architecture contracts, automation boundaries, gates, and metrics |
 | 10 | [Publication Safety](docs/10-publication-safety.md) | Data ownership and public-release review controls |
@@ -56,6 +57,7 @@ Before writing target code for a slice, establish a reviewed test strategy again
 - [Migration Slice Checklist](templates/migration-slice-checklist.md)
 - [Migration Traceability Matrix](templates/migration-traceability-matrix.md)
 - [Migration Learning Record](templates/migration-learning-record.md)
+- [Copilot Multi-Model Agent Bundle](templates/copilot-multi-model/README.md)
 
 Templates are intentionally empty and organization-neutral. Completed customer
 inventories, source captures, designs, and generated deliverables must remain in

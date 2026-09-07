@@ -6,12 +6,22 @@
 
 AI tools can significantly accelerate the migration process, but they are **accelerators, not replacements** for engineering judgment. Use them for analysis, translation scaffolding, and test generation.
 
+## Reusable Copilot Agents
+
+For installation, model assignment, handoffs, delegation and quality gates, use the
+[Copilot Multi-Model Workflow](07a-copilot-multi-model-workflow.md) and its
+[reusable agent bundle](../templates/copilot-multi-model/README.md). Before generating target
+implementation code, establish and review legacy-baseline tests and demonstrate that the harness
+detects a controlled known-bad result. The workflow below includes that prerequisite.
+
 ## AI-Assisted Workflow
 
 ```mermaid
 flowchart TD
     A[Select PHP Endpoint] --> B[AI: Analyze & Explain Logic]
-    B --> C[AI: Generate C# Scaffold]
+    B --> T[AI: Establish Legacy Baseline Tests]
+    T --> U[Human: Review Known-Bad Harness Evidence]
+    U --> C[AI: Generate C# Scaffold]
     C --> D[Human: Review Architecture]
     D --> E{Acceptable?}
 
